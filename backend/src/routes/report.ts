@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import admin from "firebase-admin";
 import { authMiddleware } from "../middleware/auth.js";
-import { updateCatchUp, getUser } from "../services/firestoreService.js";
+import { updateCatchUp, getUser, blockUsers } from "../services/firestoreService.js";
 
 export default async function reportRoutes(fastify: FastifyInstance): Promise<void> {
   fastify.post<{ Body: { catchupId: string; reportedUserId: string } }>(
@@ -29,11 +29,13 @@ export default async function reportRoutes(fastify: FastifyInstance): Promise<vo
         status: "pending",
       });
 
-      // Remove the catchup (block)
+      // Remove the catchup and record a mutual block so the reported user can
+      // never re-pair with the reporter via a new invite.
       await updateCatchUp(catchupId, {
         status: "removed",
         removedBy: userId,
       });
+      await blockUsers(userId, reportedUserId);
 
       // Notify the other user's queue to refresh
       const otherUser = await getUser(reportedUserId);

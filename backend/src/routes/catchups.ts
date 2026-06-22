@@ -6,6 +6,7 @@ import {
   getCatchUp,
   updateCatchUp,
   getActiveCatchUpsForUser,
+  isBlockedBetween,
 } from "../services/firestoreService.js";
 import { sendInviteAccepted, sendQueueUpdated } from "../services/pushService.js";
 import type {
@@ -109,6 +110,11 @@ export default async function catchupsRoutes(fastify: FastifyInstance): Promise<
 
       if (catchup.userA === userId) {
         return reply.code(409).send({ error: "You cannot accept your own invite" });
+      }
+
+      // Block enforcement: if either party has blocked the other, they can never re-pair.
+      if (await isBlockedBetween(userId, catchup.userA)) {
+        return reply.code(403).send({ error: "This connection isn't available." });
       }
 
       // Prevent duplicate connections between the same two people

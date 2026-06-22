@@ -145,6 +145,52 @@ export async function updateCatchUp(
 }
 
 // ---------------------------------------------------------------------------
+// Blocks
+// ---------------------------------------------------------------------------
+
+/**
+ * Deterministic doc id for a block pair so a single document represents the
+ * relationship regardless of who blocked whom (a block is mutual: once one
+ * person blocks another, neither can re-pair).
+ */
+function blockPairId(userId1: string, userId2: string): string {
+  return [userId1, userId2].sort().join("_");
+}
+
+/**
+ * Record that `blockerId` blocked `blockedId`. Idempotent.
+ */
+export async function blockUsers(
+  blockerId: string,
+  blockedId: string,
+): Promise<void> {
+  const id = blockPairId(blockerId, blockedId);
+  await db()
+    .collection("blocks")
+    .doc(id)
+    .set(
+      {
+        users: [blockerId, blockedId].sort(),
+        blockerId,
+        blockedId,
+        createdAt: new Date().toISOString(),
+      },
+      { merge: true },
+    );
+}
+
+/**
+ * True if either user has blocked the other.
+ */
+export async function isBlockedBetween(
+  userId1: string,
+  userId2: string,
+): Promise<boolean> {
+  const doc = await db().collection("blocks").doc(blockPairId(userId1, userId2)).get();
+  return doc.exists;
+}
+
+// ---------------------------------------------------------------------------
 // Calls
 // ---------------------------------------------------------------------------
 
