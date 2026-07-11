@@ -1,4 +1,28 @@
 import admin from "firebase-admin";
+import { clearUserFcmToken } from "./firestoreService.js";
+
+/** FCM error codes that mean the token is dead and should be pruned. */
+function isStaleTokenError(err: any): boolean {
+  return (
+    err?.code === "messaging/invalid-registration-token" ||
+    err?.code === "messaging/registration-token-not-registered"
+  );
+}
+
+/**
+ * Prune a dead token from the owner's user doc (fire-and-forget).
+ * Previously we only logged "Token should be removed" — now we remove it.
+ */
+function pruneStaleToken(ownerUserId: string | undefined, context: string): void {
+  if (!ownerUserId) {
+    console.warn(`Stale FCM token (${context}); owner unknown, cannot prune.`);
+    return;
+  }
+  console.warn(`Stale FCM token (${context}); pruning for user=${ownerUserId}.`);
+  clearUserFcmToken(ownerUserId).catch((err) => {
+    console.error(`Failed to prune stale FCM token for user=${ownerUserId}:`, err);
+  });
+}
 
 /**
  * Send a "catch up ping" push notification to a user.
@@ -19,6 +43,7 @@ export async function sendCatchUpPing(
   fromUserId: string,
   catchupId: string,
   callId: string,
+  recipientUserId?: string,
 ): Promise<void> {
   const message: admin.messaging.Message = {
     token: fcmToken,
@@ -55,14 +80,7 @@ export async function sendCatchUpPing(
   try {
     await admin.messaging().send(message);
   } catch (err: any) {
-    if (
-      err?.code === "messaging/invalid-registration-token" ||
-      err?.code === "messaging/registration-token-not-registered"
-    ) {
-      console.warn(
-        `Stale FCM token detected for catchup=${catchupId}. Token should be removed.`,
-      );
-    }
+    if (isStaleTokenError(err)) pruneStaleToken(recipientUserId, `catch_up_ping catchup=${catchupId}`);
     throw err;
   }
 }
@@ -76,6 +94,7 @@ export async function sendRotationUpdate(
   fcmToken: string,
   pingingUserName: string,
   pingingUserId: string,
+  recipientUserId?: string,
 ): Promise<void> {
   const message: admin.messaging.Message = {
     token: fcmToken,
@@ -99,12 +118,7 @@ export async function sendRotationUpdate(
   try {
     await admin.messaging().send(message);
   } catch (err: any) {
-    if (
-      err?.code === "messaging/invalid-registration-token" ||
-      err?.code === "messaging/registration-token-not-registered"
-    ) {
-      console.warn(`Stale FCM token for rotation_update. Token should be removed.`);
-    }
+    if (isStaleTokenError(err)) pruneStaleToken(recipientUserId, "rotation_update");
     throw err;
   }
 }
@@ -119,6 +133,7 @@ export async function sendPingExpired(
   fcmToken: string,
   fromUserId: string,
   fromUserName: string,
+  recipientUserId?: string,
 ): Promise<void> {
   const message: admin.messaging.Message = {
     token: fcmToken,
@@ -149,12 +164,7 @@ export async function sendPingExpired(
   try {
     await admin.messaging().send(message);
   } catch (err: any) {
-    if (
-      err?.code === "messaging/invalid-registration-token" ||
-      err?.code === "messaging/registration-token-not-registered"
-    ) {
-      console.warn(`Stale FCM token for ping_expired.`);
-    }
+    if (isStaleTokenError(err)) pruneStaleToken(recipientUserId, "ping_expired");
   }
 }
 
@@ -197,6 +207,7 @@ export async function sendCallReady(
   fromUserId: string,
   catchupId: string,
   callId: string,
+  recipientUserId?: string,
 ): Promise<void> {
   const message: admin.messaging.Message = {
     token: fcmToken,
@@ -228,14 +239,7 @@ export async function sendCallReady(
   try {
     await admin.messaging().send(message);
   } catch (err: any) {
-    if (
-      err?.code === "messaging/invalid-registration-token" ||
-      err?.code === "messaging/registration-token-not-registered"
-    ) {
-      console.warn(
-        `Stale FCM token detected for callReady callId=${callId}. Token should be removed.`,
-      );
-    }
+    if (isStaleTokenError(err)) pruneStaleToken(recipientUserId, `call_ready callId=${callId}`);
     throw err;
   }
 }
@@ -252,6 +256,7 @@ export async function sendCallEnded(
   callerName: string,
   callId: string,
   duration: number,
+  recipientUserId?: string,
 ): Promise<void> {
   const message: admin.messaging.Message = {
     token: fcmToken,
@@ -275,12 +280,7 @@ export async function sendCallEnded(
   try {
     await admin.messaging().send(message);
   } catch (err: any) {
-    if (
-      err?.code === "messaging/invalid-registration-token" ||
-      err?.code === "messaging/registration-token-not-registered"
-    ) {
-      console.warn(`Stale FCM token for call_ended.`);
-    }
+    if (isStaleTokenError(err)) pruneStaleToken(recipientUserId, "call_ended");
     // Non-fatal — Agora's own disconnect detection is the primary mechanism.
   }
 }
@@ -295,6 +295,7 @@ export async function sendRecatchRequest(
   fromUserName: string,
   fromUserId: string,
   catchupId: string,
+  recipientUserId?: string,
 ): Promise<void> {
   const message: admin.messaging.Message = {
     token: fcmToken,
@@ -321,12 +322,7 @@ export async function sendRecatchRequest(
   try {
     await admin.messaging().send(message);
   } catch (err: any) {
-    if (
-      err?.code === "messaging/invalid-registration-token" ||
-      err?.code === "messaging/registration-token-not-registered"
-    ) {
-      console.warn(`Stale FCM token for recatch_request catchup=${catchupId}.`);
-    }
+    if (isStaleTokenError(err)) pruneStaleToken(recipientUserId, `recatch_request catchup=${catchupId}`);
     // Non-fatal — the request is also visible in the Caught Up list on refresh.
   }
 }
@@ -340,6 +336,7 @@ export async function sendRecatchAccepted(
   fromUserName: string,
   fromUserId: string,
   catchupId: string,
+  recipientUserId?: string,
 ): Promise<void> {
   const message: admin.messaging.Message = {
     token: fcmToken,
@@ -367,12 +364,7 @@ export async function sendRecatchAccepted(
   try {
     await admin.messaging().send(message);
   } catch (err: any) {
-    if (
-      err?.code === "messaging/invalid-registration-token" ||
-      err?.code === "messaging/registration-token-not-registered"
-    ) {
-      console.warn(`Stale FCM token for recatch_accepted catchup=${catchupId}.`);
-    }
+    if (isStaleTokenError(err)) pruneStaleToken(recipientUserId, `recatch_accepted catchup=${catchupId}`);
     // Non-fatal.
   }
 }
@@ -388,6 +380,7 @@ export async function sendInviteAccepted(
   fcmToken: string,
   userName: string,
   catchupId: string,
+  recipientUserId?: string,
 ): Promise<void> {
   const message: admin.messaging.Message = {
     token: fcmToken,
@@ -415,14 +408,51 @@ export async function sendInviteAccepted(
   try {
     await admin.messaging().send(message);
   } catch (err: any) {
-    if (
-      err?.code === "messaging/invalid-registration-token" ||
-      err?.code === "messaging/registration-token-not-registered"
-    ) {
-      console.warn(
-        `Stale FCM token detected for catchup=${catchupId}. Token should be removed.`,
-      );
-    }
+    if (isStaleTokenError(err)) pruneStaleToken(recipientUserId, `invite_accepted catchup=${catchupId}`);
     throw err;
+  }
+}
+
+/**
+ * Soft "still around?" check-in, sent after a long stretch of being around with
+ * no app activity. Ignoring it long enough lets the sweeper quietly auto-pause
+ * availability — this notification is the advance warning, so the auto-pause
+ * itself never surprises anyone.
+ */
+export async function sendStillAround(
+  fcmToken: string,
+  recipientUserId?: string,
+): Promise<void> {
+  const message: admin.messaging.Message = {
+    token: fcmToken,
+    notification: {
+      title: "Still around?",
+      body: "Your line's been open a while. Open the app to stay around — or ignore this and we'll quietly turn it off.",
+    },
+    data: {
+      type: "still_around",
+    },
+    android: {
+      priority: "normal",
+      collapseKey: "still-around",
+    },
+    apns: {
+      headers: {
+        "apns-collapse-id": "still-around",
+      },
+      payload: {
+        aps: {
+          sound: "",
+          "interruption-level": "passive",
+        },
+      },
+    },
+  };
+
+  try {
+    await admin.messaging().send(message);
+  } catch (err: any) {
+    if (isStaleTokenError(err)) pruneStaleToken(recipientUserId, "still_around");
+    // Non-fatal — worst case the auto-pause happens without the warning.
   }
 }

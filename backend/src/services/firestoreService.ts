@@ -34,6 +34,26 @@ export async function updateUser(
   await db().collection("users").doc(userId).set(data, { merge: true });
 }
 
+/**
+ * All users currently marked "live" (around). Used by the sweeper to
+ * reconstruct dropped rotation loops and drive the soft check-in.
+ */
+export async function getLiveUsers(): Promise<(UserDoc & { id: string })[]> {
+  const snap = await db().collection("users").where("status", "==", "live").get();
+  return snap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as UserDoc) }));
+}
+
+/**
+ * Clear a user's FCM token after FCM reports it stale/unregistered, so we
+ * stop burning ping windows on unreachable devices.
+ */
+export async function clearUserFcmToken(userId: string): Promise<void> {
+  await db().collection("users").doc(userId).set(
+    { fcmToken: null, updatedAt: new Date().toISOString() },
+    { merge: true },
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Catch-Ups
 // ---------------------------------------------------------------------------

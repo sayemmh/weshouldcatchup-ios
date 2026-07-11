@@ -6,6 +6,7 @@ import type { FastifyRequest } from "fastify";
 
 export type UserStatus = "idle" | "live" | "in_call";
 export type CatchUpStatus = "pending" | "active" | "removed";
+export type InterruptionMode = "normal" | "gentle";
 
 // ---------------------------------------------------------------------------
 // Firestore Document Types
@@ -16,11 +17,26 @@ export interface UserDoc {
   displayName: string;
   fcmToken: string | null;
   status: UserStatus;
-  liveSince: string | null;      // ISO-8601 timestamp
-  liveTTL: string | null;        // ISO-8601 timestamp (when the live window expires)
+  liveSince: string | null;      // ISO-8601 timestamp (when "I'm around" was turned on)
+  // Legacy field from the timed-window model. New sessions store null (availability
+  // is on until the user turns it off); the sweeper still honors old non-null values.
+  liveTTL: string | null;
   queueOrder: string[] | null;   // ordered catchupIds for custom queue priority
   createdAt: string;             // ISO-8601 timestamp
   updatedAt: string;             // ISO-8601 timestamp
+  // --- Ambient availability (all optional; absent on pre-feature docs) ---
+  // "gentle" = only connect with friends who are also around (Pass A only).
+  interruptionMode?: InterruptionMode | null;
+  // Last time the user opened the app while around. Anchors the soft check-in timer.
+  lastActiveAt?: string | null;
+  // When the "still around?" soft check-in push was sent. Ignored long enough → auto-pause.
+  stillAroundSentAt?: string | null;
+  // True if the user was around when a call started, so /end-call returns them to
+  // around instead of idle (one toggle covers a whole walk of catch-ups).
+  resumeAroundAfterCall?: boolean | null;
+  // Last time the user went around — powers the aggregate "N friends were around
+  // this week" liquidity hint without leaking anyone's live status.
+  lastLiveAt?: string | null;
 }
 
 export interface CatchUpDoc {
@@ -55,9 +71,14 @@ export interface CallDoc {
 // ---------------------------------------------------------------------------
 
 // POST /go-live
+export interface GoLiveRequest {
+  interruptionMode?: InterruptionMode;
+}
+
 export interface GoLiveResponse {
   status: string;
-  liveTTL: string;               // ISO-8601 timestamp indicating when live expires
+  liveSince: string;             // ISO-8601 timestamp
+  interruptionMode: InterruptionMode;
 }
 
 // POST /accept-ping

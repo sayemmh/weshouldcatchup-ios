@@ -5,6 +5,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import admin from "firebase-admin";
 
+import { startSweeper } from "./services/sweeper.js";
 import liveRoutes from "./routes/live.js";
 import callsRoutes from "./routes/calls.js";
 import catchupsRoutes from "./routes/catchups.js";
@@ -79,6 +80,9 @@ const PORT = Number(process.env.PORT) || 8080;
 try {
   await server.listen({ port: PORT, host: "0.0.0.0" });
   server.log.info(`Server listening on port ${PORT}`);
+  // Self-healing sweep: reconstructs rotation loops after restarts and drives
+  // the "still around?" soft check-in. Requires min/max-instances=1 on Cloud Run.
+  startSweeper();
 } catch (err) {
   server.log.error(err);
   process.exit(1);
