@@ -37,6 +37,9 @@ export interface UserDoc {
   // Last time the user went around — powers the aggregate "N friends were around
   // this week" liquidity hint without leaking anyone's live status.
   lastLiveAt?: string | null;
+  // Last time we sent this user a missed-connection nudge. Hard rate limit:
+  // at most one every few days, app-wide, so re-engagement never reads as spam.
+  lastMissedNudgeAt?: string | null;
 }
 
 export interface CatchUpDoc {
@@ -55,6 +58,9 @@ export interface CatchUpDoc {
   caughtUp?: boolean;
   // userId who tapped "Catch up again", awaiting the other person's acceptance. null otherwise.
   recatchRequestedBy?: string | null;
+  // Last time both sides were around at once but no call happened — powers the
+  // gentle "you two keep missing each other" re-engagement nudge.
+  lastMissedOverlapAt?: string | null;
 }
 
 export interface CallDoc {

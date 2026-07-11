@@ -414,6 +414,49 @@ export async function sendInviteAccepted(
 }
 
 /**
+ * Missed-connection nudge: both of you were around at once recently but no
+ * call happened. Heavily rate-limited by the caller (days apart, per user).
+ */
+export async function sendMissedConnection(
+  fcmToken: string,
+  otherName: string,
+  recipientUserId?: string,
+): Promise<void> {
+  const message: admin.messaging.Message = {
+    token: fcmToken,
+    notification: {
+      title: "We Should Catch Up",
+      body: `You and ${otherName} were both around this week — the timing just missed. One of you only has to tap first 👋`,
+    },
+    data: {
+      type: "missed_connection",
+    },
+    android: {
+      priority: "normal",
+      collapseKey: "missed-connection",
+    },
+    apns: {
+      headers: {
+        "apns-collapse-id": "missed-connection",
+      },
+      payload: {
+        aps: {
+          sound: "",
+          "interruption-level": "passive",
+        },
+      },
+    },
+  };
+
+  try {
+    await admin.messaging().send(message);
+  } catch (err: any) {
+    if (isStaleTokenError(err)) pruneStaleToken(recipientUserId, "missed_connection");
+    // Non-fatal — purely a re-engagement nicety.
+  }
+}
+
+/**
  * Soft "still around?" check-in, sent after a long stretch of being around with
  * no app activity. Ignoring it long enough lets the sweeper quietly auto-pause
  * availability — this notification is the advance warning, so the auto-pause

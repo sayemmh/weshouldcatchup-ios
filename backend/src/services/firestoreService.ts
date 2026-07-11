@@ -44,6 +44,22 @@ export async function getLiveUsers(): Promise<(UserDoc & { id: string })[]> {
 }
 
 /**
+ * Active catch-ups with a missed mutual-live overlap since `sinceISO` —
+ * candidates for the missed-connection nudge.
+ */
+export async function getRecentMissedOverlapCatchUps(
+  sinceISO: string,
+): Promise<(CatchUpDoc & { id: string })[]> {
+  const snap = await db()
+    .collection("catchups")
+    .where("lastMissedOverlapAt", ">=", sinceISO)
+    .get();
+  return snap.docs
+    .map((doc) => ({ id: doc.id, ...(doc.data() as CatchUpDoc) }))
+    .filter((c) => c.status === "active");
+}
+
+/**
  * Clear a user's FCM token after FCM reports it stale/unregistered, so we
  * stop burning ping windows on unreachable devices.
  */

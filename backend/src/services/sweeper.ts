@@ -1,6 +1,11 @@
-import { getLiveUsers, updateUser } from "./firestoreService.js";
+import {
+  getLiveUsers,
+  getRecentMissedOverlapCatchUps,
+  getUser,
+  updateUser,
+} from "./firestoreService.js";
 import { startRotation, cancelRotation, hasActiveRotation } from "./rotationEngine.js";
-import { sendStillAround } from "./pushService.js";
+import { sendStillAround, sendMissedConnection } from "./pushService.js";
 
 /**
  * Self-healing sweep over everyone who is currently around.
@@ -91,9 +96,63 @@ async function setIdle(userId: string): Promise<void> {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Missed-connection nudge
+// ---------------------------------------------------------------------------
+
+/** How often to look for missed-connection candidates. */
+const NUDGE_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6h
+
+/** Overlaps older than this are stale — don't nudge about them. */
+const OVERLAP_WINDOW_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
+
+/** Hard per-user rate limit across ALL missed-connection nudges. */
+const NUDGE_COOLDOWN_MS = 4 * 24 * 60 * 60 * 1000; // 4 days
+
 /**
- * Start the periodic sweep. Called once at server startup.
- * `unref()` so the timer never blocks a graceful shutdown.
+ * "You and Alex were both around this week but never connected." Sent to
+ * either side of a recently-missed mutual-live overlap, at most once per
+ * NUDGE_COOLDOWN_MS per user — re-engagement that never reads as spam.
+ * Idempotent (rate limit lives on the user doc), so redeploys are safe.
+ */
+export async function sweepMissedConnections(): Promise<void> {
+  const since = new Date(Date.now() - OVERLAP_WINDOW_MS).toISOString();
+  const catchups = await getRecentMissedOverlapCatchUps(since);
+  const nudgedThisPass = new Set<string>();
+
+  for (const catchup of catchups) {
+    for (const uid of [catchup.userA, catchup.userB]) {
+      if (!uid || nudgedThisPass.has(uid)) continue;
+
+      const user = await getUser(uid);
+      if (!user?.fcmToken) continue;
+      // Don't nudge someone who's already around or on a call.
+      if (user.status !== "idle") continue;
+      if (
+        user.lastMissedNudgeAt &&
+        Date.now() - new Date(user.lastMissedNudgeAt).getTime() < NUDGE_COOLDOWN_MS
+      ) continue;
+
+      const otherId = uid === catchup.userA ? catchup.userB : catchup.userA;
+      const other = await getUser(otherId);
+      if (!other) continue;
+
+      console.log(`[Sweeper] Missed-connection nudge to ${uid} about ${otherId}`);
+      nudgedThisPass.add(uid);
+      await updateUser(uid, {
+        lastMissedNudgeAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      sendMissedConnection(user.fcmToken, other.displayName ?? "a friend", uid).catch((err) => {
+        console.error(`[Sweeper] Missed-connection push failed for ${uid}:`, err);
+      });
+    }
+  }
+}
+
+/**
+ * Start the periodic sweeps. Called once at server startup.
+ * `unref()` so the timers never block a graceful shutdown.
  */
 export function startSweeper(): void {
   const timer = setInterval(() => {
@@ -109,4 +168,18 @@ export function startSweeper(): void {
     });
   }, 5_000);
   kickoff.unref();
+
+  const nudgeTimer = setInterval(() => {
+    sweepMissedConnections().catch((err) => {
+      console.error("[Sweeper] Missed-connection sweep failed:", err);
+    });
+  }, NUDGE_INTERVAL_MS);
+  nudgeTimer.unref();
+  // Boot kickoff is safe: the per-user cooldown makes nudging idempotent.
+  const nudgeKickoff = setTimeout(() => {
+    sweepMissedConnections().catch((err) => {
+      console.error("[Sweeper] Initial missed-connection sweep failed:", err);
+    });
+  }, 5 * 60_000);
+  nudgeKickoff.unref();
 }

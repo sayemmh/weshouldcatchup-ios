@@ -1,6 +1,7 @@
 import {
   getUser,
   updateUser,
+  updateCatchUp,
   getPingableCatchUpsForUser,
   createCall,
 } from "./firestoreService.js";
@@ -305,6 +306,11 @@ async function runRotationLoop(userId: string, state: RotationState): Promise<vo
       }
 
       console.log(`[RotationEngine] Mutual-live ping to ${otherUserId} not accepted, moving on`);
+      // Both were around, no call happened — record the near-miss for the
+      // (heavily rate-limited) missed-connection nudge.
+      updateCatchUp(catchup.id, { lastMissedOverlapAt: new Date().toISOString() }).catch((err) => {
+        console.error(`Failed to record missed overlap for ${catchup.id}:`, err);
+      });
     }
 
     // ------------------------------------------------------------------
