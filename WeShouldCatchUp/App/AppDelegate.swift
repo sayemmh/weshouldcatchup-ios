@@ -233,4 +233,5 @@ extension Notification.Name {
     static let queueUpdated = Notification.Name("queueUpdated")
     static let recatchRequest = Notification.Name("recatchRequest")
     static let recatchAccepted = Notification.Name("recatchAccepted")
+    static let showInvitePrompt = Notification.Name("showInvitePrompt")
 }

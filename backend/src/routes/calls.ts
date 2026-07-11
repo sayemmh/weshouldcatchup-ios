@@ -9,6 +9,7 @@ import {
   updateCall,
 } from "../services/firestoreService.js";
 import { generateAgoraToken } from "../services/agoraTokenService.js";
+import { startRotation } from "../services/rotationEngine.js";
 import { sendCallReady, sendCallEnded } from "../services/pushService.js";
 import type {
   AcceptPingRequest,
@@ -73,10 +74,26 @@ export default async function callsRoutes(fastify: FastifyInstance): Promise<voi
       const now = new Date().toISOString();
       await updateCall(callId, { startedAt: now });
 
-      // Set both users to "in_call".
+      // Set both users to "in_call". Anyone who was around when the call
+      // started returns to around afterwards (one toggle covers a whole walk
+      // of catch-ups) — remember that here so /end-call can restore it.
       await Promise.all([
-        updateUser(userId, { status: "in_call", liveSince: null, liveTTL: null, updatedAt: now }),
-        updateUser(otherUserId, { status: "in_call", liveSince: null, liveTTL: null, updatedAt: now }),
+        updateUser(userId, {
+          status: "in_call",
+          liveSince: null,
+          liveTTL: null,
+          resumeAroundAfterCall: caller.status === "live",
+          stillAroundSentAt: null,
+          updatedAt: now,
+        }),
+        updateUser(otherUserId, {
+          status: "in_call",
+          liveSince: null,
+          liveTTL: null,
+          resumeAroundAfterCall: callee.status === "live",
+          stillAroundSentAt: null,
+          updatedAt: now,
+        }),
       ]);
 
       // Send call_ready push to User A (the live user = otherUserId = callee).
@@ -152,6 +169,13 @@ export default async function callsRoutes(fastify: FastifyInstance): Promise<voi
         return reply.code(403).send({ error: "You are not a participant of this call" } as any);
       }
 
+      // Both sides call /end-call; only the first one runs the side effects
+      // (duration, caught-up flag, status restore). The second gets the
+      // recorded duration back and changes nothing.
+      if (call.endedAt) {
+        return { duration: call.duration ?? 0 };
+      }
+
       // Compute duration in seconds.
       const now = new Date();
       const startedAt = new Date(call.startedAt);
@@ -176,12 +200,35 @@ export default async function callsRoutes(fastify: FastifyInstance): Promise<voi
         });
       }
 
-      // Reset both participants back to "idle".
+      // Restore each participant: anyone who was around before the call goes
+      // back to around (and their rotation resumes — the pair they just caught
+      // up with is now caughtUp, so they won't re-ping each other). Everyone
+      // else returns to idle.
       const nowISO = now.toISOString();
       await Promise.all(
-        call.participants.map((uid) =>
-          updateUser(uid, { status: "idle", updatedAt: nowISO }),
-        ),
+        call.participants.map(async (uid) => {
+          const participant = await getUser(uid);
+          if (participant?.resumeAroundAfterCall) {
+            await updateUser(uid, {
+              status: "live",
+              liveSince: nowISO,
+              liveTTL: null,
+              lastActiveAt: nowISO,
+              stillAroundSentAt: null,
+              resumeAroundAfterCall: null,
+              updatedAt: nowISO,
+            });
+            startRotation(uid).catch((err) => {
+              request.log.error({ err, uid }, "Post-call rotation restart error");
+            });
+          } else {
+            await updateUser(uid, {
+              status: "idle",
+              resumeAroundAfterCall: null,
+              updatedAt: nowISO,
+            });
+          }
+        }),
       );
 
       // Notify the OTHER participant that the call ended (backup for Agora disconnect).

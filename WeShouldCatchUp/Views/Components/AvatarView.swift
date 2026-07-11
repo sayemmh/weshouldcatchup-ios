@@ -10,11 +10,11 @@ struct AvatarView: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(muted ? Constants.Colors.textTertiary.opacity(0.12)
-                            : Constants.Colors.accent.opacity(0.10))
+                .fill(muted ? Palette.inkTertiary.opacity(0.12)
+                            : Palette.accent.opacity(0.10))
             Text(initials)
                 .font(.fraunces(size * 0.36, weight: .semiBold))
-                .foregroundColor(muted ? Constants.Colors.textTertiary : Constants.Colors.accent)
+                .foregroundColor(muted ? Palette.inkTertiary : Palette.accent)
         }
         .frame(width: size, height: size)
     }
@@ -38,5 +38,5 @@ struct AvatarView: View {
         AvatarView(name: "Sam", size: 44, muted: true)
     }
     .padding()
-    .background(Constants.Colors.canvas)
+    .background(Palette.canvas)
 }

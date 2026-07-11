@@ -2,17 +2,20 @@ import type { FastifyInstance } from "fastify";
 import { authMiddleware } from "../middleware/auth.js";
 import { getUser, updateUser } from "../services/firestoreService.js";
 import { startRotation, cancelRotation } from "../services/rotationEngine.js";
-import type { GoLiveResponse } from "../types/index.js";
+import type { GoLiveRequest, GoLiveResponse, InterruptionMode } from "../types/index.js";
 
 /**
  * /go-live and /cancel-live routes.
  *
- * Going live sets the user's status to "live", records liveSince and a 10-minute
- * TTL window, then kicks off the rotation engine in the background.
+ * Availability is an on/off presence toggle: going live ("I'm around") sets the
+ * user's status to "live" with NO expiry — it stays on until they tap Stop
+ * (or ignore the soft check-in long enough; see sweeper.ts). Switching apps,
+ * playing music, locking the phone, or closing the app never turn it off,
+ * because the flag lives here on the server, not in a foreground process.
  */
 export default async function liveRoutes(fastify: FastifyInstance): Promise<void> {
   // ---------- POST /go-live ----------
-  fastify.post<{ Reply: GoLiveResponse }>(
+  fastify.post<{ Body: GoLiveRequest; Reply: GoLiveResponse }>(
     "/go-live",
     { preHandler: authMiddleware },
     async (request, reply) => {
@@ -27,13 +30,21 @@ export default async function liveRoutes(fastify: FastifyInstance): Promise<void
         return reply.code(409).send({ error: "Cannot go live while in a call" } as any);
       }
 
+      const body = request.body ?? {};
+      const interruptionMode: InterruptionMode =
+        body.interruptionMode === "gentle" ? "gentle" : "normal";
+
       const now = new Date().toISOString();
-      const liveTTL = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // +10 minutes
 
       await updateUser(userId, {
         status: "live",
         liveSince: now,
-        liveTTL,
+        liveTTL: null, // On until the user turns it off — no window.
+        interruptionMode,
+        lastActiveAt: now,
+        stillAroundSentAt: null,
+        resumeAroundAfterCall: null,
+        lastLiveAt: now, // Powers the aggregate "friends around this week" hint.
         updatedAt: now,
       });
 
@@ -43,7 +54,7 @@ export default async function liveRoutes(fastify: FastifyInstance): Promise<void
         request.log.error({ err, userId }, "Rotation engine error");
       });
 
-      return { status: "live", liveTTL };
+      return { status: "live", liveSince: now, interruptionMode };
     },
   );
 
@@ -68,7 +79,10 @@ export default async function liveRoutes(fastify: FastifyInstance): Promise<void
         status: "idle",
         liveSince: null,
         liveTTL: null,
+        stillAroundSentAt: null,
+        resumeAroundAfterCall: null,
         updatedAt: now,
+        // interruptionMode is intentionally kept — it's a sticky preference.
       });
 
       return { status: "idle" };

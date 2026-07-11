@@ -21,6 +21,15 @@ final class AuthService: ObservableObject {
 
     init() {
         listenForAuthChanges()
+
+        #if DEBUG && targetEnvironment(simulator)
+        // Automated-verification hook: `simctl launch ... -autoAuth` signs in
+        // anonymously so scripted simulator runs can reach the main screen
+        // without driving the phone-auth UI. Debug + simulator only.
+        if ProcessInfo.processInfo.arguments.contains("-autoAuth") {
+            Task { _ = try? await Auth.auth().signInAnonymously() }
+        }
+        #endif
     }
 
     deinit {

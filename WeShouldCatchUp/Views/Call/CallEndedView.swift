@@ -15,9 +15,13 @@ struct CallEndedView: View {
 
     @State private var appeared = false
 
+    /// Set when the user takes an explicit action (e.g. the invite nudge) so a
+    /// pending auto-dismiss doesn't fire a second dismissal behind it.
+    @State private var autoDismissCancelled = false
+
     var body: some View {
         ZStack {
-            Constants.Colors.canvas
+            Palette.canvas
                 .ignoresSafeArea()
 
             VStack(spacing: 28) {
@@ -26,11 +30,11 @@ struct CallEndedView: View {
                 // MARK: - Check Icon
                 ZStack {
                     Circle()
-                        .fill(Constants.Colors.accent.opacity(0.10))
+                        .fill(Palette.accent.opacity(0.10))
                         .frame(width: 88, height: 88)
                     Image(systemName: "checkmark")
                         .font(.system(size: 40, weight: .medium))
-                        .foregroundColor(Constants.Colors.accent)
+                        .foregroundColor(Palette.accent)
                 }
                 .scaleEffect(appeared ? 1 : 0.6)
                 .opacity(appeared ? 1 : 0)
@@ -38,17 +42,33 @@ struct CallEndedView: View {
                 // MARK: - Summary Text
                 VStack(spacing: 8) {
                     Text("You caught up with \(otherPersonName)")
-                        .font(.fraunces(22, weight: .medium))
-                        .foregroundColor(Constants.Colors.textPrimary)
+                        .font(Typography.titleSmall)
+                        .foregroundColor(Palette.ink)
                         .multilineTextAlignment(.center)
 
                     Text("for \(formattedDuration)")
-                        .font(.inter(17, weight: .regular))
-                        .foregroundColor(Constants.Colors.textSecondary)
+                        .font(Typography.bodyLarge)
+                        .foregroundColor(Palette.inkSecondary)
                 }
                 .opacity(appeared ? 1 : 0)
 
                 Spacer()
+
+                // MARK: - Who else? nudge (quiet — the celebration stays the hero)
+                VStack(spacing: Space.md) {
+                    Text("Who else do you want to catch up with?")
+                        .font(Typography.footnote)
+                        .foregroundColor(Palette.inkSecondary)
+                        .multilineTextAlignment(.center)
+
+                    SecondaryButton(title: "Invite someone", systemImage: "plus") {
+                        autoDismissCancelled = true
+                        onDismiss()
+                        NotificationCenter.default.post(name: .showInvitePrompt, object: nil)
+                    }
+                }
+                .opacity(appeared ? 1 : 0)
+                .padding(.bottom, Space.lg)
 
                 PrimaryButton(title: "Nice.") { onDismiss() }
                     .padding(.bottom, 32)
@@ -60,8 +80,9 @@ struct CallEndedView: View {
             withAnimation(Motion.spring) { appeared = true }
         }
         .task {
-            // Auto-dismiss after 5 seconds.
+            // Auto-dismiss after 5 seconds unless the user already acted.
             try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, !autoDismissCancelled else { return }
             onDismiss()
         }
     }

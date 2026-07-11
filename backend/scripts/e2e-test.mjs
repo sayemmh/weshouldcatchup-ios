@@ -235,6 +235,81 @@ async function run() {
   ok(cItem && cItem.caughtUp === true, "legacy pair present in /my-queue, marked caughtUp");
   caughtA = await api("GET", "/caught-up", tokenA);
   ok(caughtA.json.some((i) => i.otherUser.userId === C), "legacy pair present in /caught-up");
+
+  // 10. Ambient presence toggle: no expiry, gentle mode, sticky preference.
+  console.log("\n[10] Presence toggle (no expiry)");
+  // Remove B's dummy token so rotation can't create stray call docs here.
+  await db.collection("users").doc(B).set({ fcmToken: null }, { merge: true });
+  const goGentle = await api("POST", "/go-live", tokenA, { interruptionMode: "gentle" });
+  ok(goGentle.status === 200 && goGentle.json.interruptionMode === "gentle", "go-live gentle returns mode");
+  ok(!!goGentle.json.liveSince, "go-live returns liveSince");
+  let uDocA = (await db.collection("users").doc(A).get()).data();
+  ok(uDocA.status === "live" && uDocA.liveTTL === null, "user live with NO liveTTL (on until stopped)");
+  ok(uDocA.interruptionMode === "gentle" && !!uDocA.lastLiveAt, "interruptionMode + lastLiveAt persisted");
+  await sleep(2000);
+  const meLive = await api("GET", "/me", tokenA);
+  ok(meLive.json.status === "live" && !!meLive.json.liveSince, "/me returns live + liveSince");
+  ok(meLive.json.interruptionMode === "gentle", "/me returns interruptionMode");
+  ok((await api("POST", "/cancel-live", tokenA)).status === 200, "cancel-live");
+  uDocA = (await db.collection("users").doc(A).get()).data();
+  ok(uDocA.status === "idle" && uDocA.liveSince === null, "cancel-live resets status");
+  ok(uDocA.interruptionMode === "gentle", "interruptionMode is sticky across sessions");
+
+  // 11. Stay-around after a call: A was around when the call started -> A
+  //     returns to around after end-call; B (idle acceptor) returns to idle.
+  console.log("\n[11] Resume around after call");
+  ok((await api("POST", "/go-live", tokenA, { interruptionMode: "normal" })).status === 200, "A go-live");
+  const callRef2 = await db.collection("calls").add({
+    catchupId,
+    participants: [A, B],
+    agoraChannel: `catchup_${catchupId}_${stamp}_2`,
+    startedAt: new Date().toISOString(),
+    endedAt: null,
+    duration: null,
+  });
+  created.calls.add(callRef2.id);
+  ok((await api("POST", "/accept-ping", tokenB, { catchupId, callId: callRef2.id })).status === 200, "B accept-ping");
+  uDocA = (await db.collection("users").doc(A).get()).data();
+  const uDocB = (await db.collection("users").doc(B).get()).data();
+  ok(uDocA.resumeAroundAfterCall === true, "A flagged to resume around (was live)");
+  ok(uDocB.resumeAroundAfterCall === false, "B not flagged (was idle)");
+  const end2 = await api("POST", "/end-call", tokenB, { callId: callRef2.id });
+  ok(end2.status === 200, "B end-call");
+  await sleep(1000);
+  uDocA = (await db.collection("users").doc(A).get()).data();
+  ok(uDocA.status === "live", "A resumed around after the call");
+  ok((await db.collection("users").doc(B).get()).data().status === "idle", "B back to idle");
+  // Double end-call is a no-op returning the recorded duration.
+  const endAgain = await api("POST", "/end-call", tokenA, { callId: callRef2.id });
+  ok(endAgain.status === 200 && typeof endAgain.json.duration === "number", "second end-call is a safe no-op");
+  uDocA = (await db.collection("users").doc(A).get()).data();
+  ok(uDocA.status === "live", "second end-call did not disturb A's resumed state");
+  ok((await api("POST", "/cancel-live", tokenA)).status === 200, "A cancel-live");
+
+  // 12. Presence hint: B goes around -> A's aggregate hint counts B.
+  console.log("\n[12] Presence hint");
+  ok((await api("POST", "/go-live", tokenB)).status === 200, "B go-live");
+  ok((await api("POST", "/cancel-live", tokenB)).status === 200, "B cancel-live");
+  const hint = await api("GET", "/presence-hint", tokenA);
+  ok(hint.status === 200 && hint.json.friendsAroundThisWeek >= 1, "A presence-hint counts B this week");
+
+  // 13. Sweeper auto-pause: an ignored "still around?" check-in quietly pauses
+  //     availability within one sweep cycle (~60s). Skip with SKIP_SWEEP=1.
+  if (process.env.SKIP_SWEEP !== "1") {
+    console.log("\n[13] Sweeper auto-pause (waits ~70s for a sweep cycle)");
+    ok((await api("POST", "/go-live", tokenA)).status === 200, "A go-live");
+    const thirteenHoursAgo = new Date(Date.now() - 13 * 60 * 60 * 1000).toISOString();
+    await db.collection("users").doc(A).set(
+      { stillAroundSentAt: thirteenHoursAgo, liveSince: thirteenHoursAgo, lastActiveAt: thirteenHoursAgo },
+      { merge: true },
+    );
+    await sleep(70_000);
+    uDocA = (await db.collection("users").doc(A).get()).data();
+    ok(uDocA.status === "idle", "sweeper auto-paused after ignored check-in");
+    ok(uDocA.stillAroundSentAt === null, "check-in state cleared");
+  } else {
+    console.log("\n[13] Sweeper auto-pause SKIPPED (SKIP_SWEEP=1)");
+  }
 }
 
 async function teardown() {

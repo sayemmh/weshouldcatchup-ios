@@ -128,6 +128,36 @@ export default async function queueRoutes(fastify: FastifyInstance): Promise<voi
     },
   );
 
+  // GET /presence-hint -- Honest, aggregate liquidity signal for the home
+  // screen: how many of YOUR friends flipped "I'm around" in the last 7 days.
+  // Aggregate-only by design — it never says who or whether anyone is around
+  // right now, so no individual's live status leaks outside a real match.
+  fastify.get<{ Reply: { friendsAroundThisWeek: number } }>(
+    "/presence-hint",
+    { preHandler: authMiddleware },
+    async (request, _reply) => {
+      const { userId } = request;
+      const catchups = await getVisibleCatchUpsForUser(userId);
+
+      const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const counted = new Set<string>();
+
+      await Promise.all(
+        catchups.map(async (catchup) => {
+          if (catchup.status !== "active") return;
+          const otherUserId = catchup.userA === userId ? catchup.userB : catchup.userA;
+          if (!otherUserId || counted.has(otherUserId)) return;
+          const otherUser = await getUser(otherUserId);
+          if (otherUser?.lastLiveAt && new Date(otherUser.lastLiveAt).getTime() >= weekAgo) {
+            counted.add(otherUserId);
+          }
+        }),
+      );
+
+      return { friendsAroundThisWeek: counted.size };
+    },
+  );
+
   // POST /reorder-queue -- Save the user's custom queue order.
   fastify.post<{ Body: { catchupIds: string[] }; Reply: { status: string } }>(
     "/reorder-queue",

@@ -6,82 +6,59 @@ struct TermsAgreementView: View {
 
     var body: some View {
         ZStack {
-            Constants.Colors.background
+            Palette.canvas
                 .ignoresSafeArea()
 
-            VStack(spacing: 28) {
+            VStack(spacing: Space.xxl) {
                 Spacer()
 
-                Image(systemName: "doc.text")
-                    .font(.system(size: 48, weight: .light))
-                    .foregroundColor(Constants.Colors.primary)
-
-                VStack(spacing: 12) {
-                    Text("Before we start")
-                        .font(.fraunces(28, weight: .semiBold))
-                        .foregroundColor(Constants.Colors.textPrimary)
-
-                    Text("By using We Should Catch Up, you agree to our Terms of Service and Privacy Policy.")
-                        .font(.inter(15, weight: .regular))
-                        .foregroundColor(Constants.Colors.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                VStack(alignment: .leading, spacing: 12) {
-                    bulletPoint("Be respectful — no harassment, threats, or abuse")
-                    bulletPoint("No objectionable or inappropriate content")
-                    bulletPoint("Violations result in immediate account removal")
-                    bulletPoint("Report concerns: support@weshouldcatchup.app")
-                }
-                .padding(20)
-                .background(Color.white)
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Constants.Colors.border, lineWidth: 1)
+                SheetHeader(
+                    icon: "checkmark.seal.fill",
+                    title: "Before we start",
+                    subtitle: "By using We Should Catch Up, you agree to our Terms of Service and Privacy Policy."
                 )
 
-                HStack(spacing: 16) {
+                Card(padding: Space.xl) {
+                    VStack(alignment: .leading, spacing: Space.md) {
+                        bulletPoint("Be respectful. No harassment, threats, or abuse")
+                        bulletPoint("No objectionable or inappropriate content")
+                        bulletPoint("Violations result in immediate account removal")
+                        bulletPoint("Report concerns: support@weshouldcatchup.app")
+                    }
+                }
+
+                HStack(spacing: Space.lg) {
                     Link(destination: URL(string: "https://weshouldcatchup.app/terms")!) {
                         Text("Terms")
-                            .font(.inter(13, weight: .medium))
-                            .foregroundColor(Constants.Colors.primary)
+                            .font(Typography.footnote)
+                            .foregroundColor(Palette.accent)
                     }
                     Link(destination: URL(string: "https://weshouldcatchup.app/privacy")!) {
                         Text("Privacy")
-                            .font(.inter(13, weight: .medium))
-                            .foregroundColor(Constants.Colors.primary)
+                            .font(Typography.footnote)
+                            .foregroundColor(Palette.accent)
                     }
                 }
 
                 Spacer()
 
-                Button {
+                PrimaryButton(title: "I Agree") {
                     onAccepted()
-                } label: {
-                    Text("I Agree")
-                        .font(.inter(15, weight: .semiBold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(Constants.Colors.primary)
-                        .foregroundColor(.white)
-                        .cornerRadius(28)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 32)
+            .padding(.horizontal, Space.xxl)
+            .padding(.vertical, Space.xxxl)
         }
     }
 
     private func bulletPoint(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: Space.md) {
             Text("•")
-                .font(.inter(14, weight: .medium))
-                .foregroundColor(Constants.Colors.primary)
+                .font(Typography.callout)
+                .foregroundColor(Palette.accent)
             Text(text)
-                .font(.inter(14, weight: .regular))
-                .foregroundColor(Constants.Colors.textSecondary)
+                .font(Typography.callout)
+                .foregroundColor(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

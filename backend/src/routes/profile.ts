@@ -62,10 +62,22 @@ export default async function profileRoutes(fastify: FastifyInstance): Promise<v
       if (!user) {
         return reply.code(404).send({ error: "User not found" });
       }
+
+      // Opening the app while around counts as activity: it re-anchors the
+      // soft check-in timer and clears any pending "still around?" state.
+      if (user.status === "live") {
+        updateUser(userId, {
+          lastActiveAt: new Date().toISOString(),
+          stillAroundSentAt: null,
+        }).catch((err) => request.log.error({ err, userId }, "Failed to touch lastActiveAt"));
+      }
+
       return {
         displayName: user.displayName,
         status: user.status,
         liveTTL: user.liveTTL,
+        liveSince: user.liveSince ?? null,
+        interruptionMode: user.interruptionMode ?? "normal",
       };
     },
   );

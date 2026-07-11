@@ -20,13 +20,17 @@ struct InviteFriendsOnboardingView: View {
 
     var body: some View {
         ZStack {
-            Constants.Colors.background
+            Palette.canvas
                 .ignoresSafeArea()
 
-            VStack(spacing: 28) {
+            VStack(spacing: Space.xxl) {
                 Spacer()
 
-                headerSection
+                SheetHeader(
+                    icon: "person.3.fill",
+                    title: "Invite 3 friends",
+                    subtitle: "The app works best when your people are on it. Pick 3 friends you'd actually want to catch up with."
+                )
                 selectedContactsList
 
                 if selectedContacts.count < requiredInvites {
@@ -37,8 +41,8 @@ struct InviteFriendsOnboardingView: View {
 
                 bottomSection
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 32)
+            .padding(.horizontal, Space.xxl)
+            .padding(.vertical, Space.xxxl)
         }
         .sheet(isPresented: $showContactPicker) {
             ContactPickerView(onSelect: { name, phone in
@@ -77,91 +81,54 @@ struct InviteFriendsOnboardingView: View {
         }
     }
 
-    // MARK: - Header
-
-    private var headerSection: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "person.3")
-                .font(.system(size: 48, weight: .light))
-                .foregroundColor(Constants.Colors.primary)
-
-            Text("Invite 3 friends")
-                .font(.fraunces(28, weight: .semiBold))
-                .foregroundColor(Constants.Colors.textPrimary)
-
-            Text("The app works best when your people are on it. Pick 3 friends you'd actually want to catch up with.")
-                .font(.inter(15, weight: .regular))
-                .foregroundColor(Constants.Colors.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
     // MARK: - Selected Contacts
 
     private var selectedContactsList: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: Space.md) {
             ForEach(selectedContacts) { contact in
-                HStack(spacing: 12) {
-                    ZStack {
-                        Circle()
-                            .fill(Constants.Colors.primary.opacity(0.10))
-                            .frame(width: 40, height: 40)
-                        Text(String(contact.name.prefix(1)).uppercased())
-                            .font(.fraunces(16, weight: .semiBold))
-                            .foregroundColor(Constants.Colors.primary)
-                    }
+                Card(padding: Space.md) {
+                    HStack(spacing: Space.md) {
+                        AvatarView(name: contact.name, size: 40)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(contact.name)
-                            .font(.inter(15, weight: .medium))
-                            .foregroundColor(Constants.Colors.textPrimary)
-                        Text(contact.phone)
-                            .font(.inter(12, weight: .regular))
-                            .foregroundColor(Constants.Colors.textSecondary)
-                    }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(contact.name)
+                                .font(Typography.body)
+                                .foregroundColor(Palette.ink)
+                            Text(contact.phone)
+                                .font(Typography.caption)
+                                .foregroundColor(Palette.inkSecondary)
+                        }
 
-                    Spacer()
+                        Spacer()
 
-                    Button {
-                        selectedContacts.removeAll { $0.id == contact.id }
-                        inviteLinks.removeValue(forKey: contact.phone)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(Constants.Colors.textTertiary)
+                        Button {
+                            selectedContacts.removeAll { $0.id == contact.id }
+                            inviteLinks.removeValue(forKey: contact.phone)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(Palette.inkTertiary)
+                        }
+                        .buttonStyle(.pressable)
                     }
                 }
-                .padding(.vertical, 10)
-                .padding(.horizontal, 16)
-                .background(Color.white)
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Constants.Colors.border, lineWidth: 1)
-                )
             }
 
             ForEach(0..<max(0, requiredInvites - selectedContacts.count), id: \.self) { _ in
-                HStack(spacing: 12) {
-                    Circle()
-                        .strokeBorder(Constants.Colors.border, lineWidth: 1)
-                        .frame(width: 40, height: 40)
+                Card(padding: Space.md) {
+                    HStack(spacing: Space.md) {
+                        Circle()
+                            .strokeBorder(Palette.hairline, lineWidth: 1)
+                            .frame(width: 40, height: 40)
 
-                    Text("Add a friend")
-                        .font(.inter(15, weight: .regular))
-                        .foregroundColor(Constants.Colors.textTertiary)
+                        Text("Add a friend")
+                            .font(Typography.body)
+                            .foregroundColor(Palette.inkTertiary)
 
-                    Spacer()
+                        Spacer()
+                    }
                 }
-                .padding(.vertical, 10)
-                .padding(.horizontal, 16)
-                .background(Color.white.opacity(0.5))
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Constants.Colors.border.opacity(0.5), lineWidth: 1)
-                )
+                .opacity(0.6)
             }
         }
     }
@@ -172,63 +139,40 @@ struct InviteFriendsOnboardingView: View {
         Button {
             showContactPicker = true
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: Space.sm) {
                 Image(systemName: "plus")
                     .font(.system(size: 14, weight: .medium))
                 Text("Choose from Contacts")
-                    .font(.inter(14, weight: .medium))
+                    .font(Typography.callout)
             }
-            .foregroundColor(Constants.Colors.primary)
-            .padding(.vertical, 12)
+            .foregroundColor(Palette.accent)
+            .padding(.vertical, Space.md)
         }
+        .buttonStyle(.pressable)
     }
 
     // MARK: - Bottom Section
 
     private var bottomSection: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: Space.md) {
             if let errorMessage {
-                Text(errorMessage)
-                    .font(.inter(13, weight: .regular))
-                    .foregroundColor(.red)
-                    .multilineTextAlignment(.center)
+                Banner(style: .error, text: errorMessage)
             }
 
-            Button {
+            PrimaryButton(
+                title: selectedContacts.count < requiredInvites
+                    ? "Pick \(requiredInvites - selectedContacts.count) more"
+                    : "Send Invites",
+                isLoading: isCreatingLinks,
+                isEnabled: selectedContacts.count >= requiredInvites
+            ) {
                 Task { await createLinksAndSend() }
-            } label: {
-                Group {
-                    if isCreatingLinks {
-                        HStack(spacing: 8) {
-                            ProgressView()
-                                .tint(.white)
-                            Text("Creating invite links…")
-                        }
-                    } else if selectedContacts.count < requiredInvites {
-                        Text("Pick \(requiredInvites - selectedContacts.count) more")
-                    } else {
-                        Text("Send Invites")
-                    }
-                }
-                .font(.inter(15, weight: .semiBold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Constants.Colors.primary.opacity(
-                    selectedContacts.count >= requiredInvites && !isCreatingLinks ? 1.0 : 0.4
-                ))
-                .foregroundColor(.white)
-                .cornerRadius(28)
             }
-            .disabled(selectedContacts.count < requiredInvites || isCreatingLinks)
 
-            Button {
+            TextButton(title: "Skip for now") {
                 onComplete()
-            } label: {
-                Text("Skip for now")
-                    .font(.inter(13, weight: .medium))
-                    .foregroundColor(Constants.Colors.textSecondary)
-                    .padding(.vertical, 8)
             }
+            .padding(.vertical, Space.sm)
         }
     }
 
@@ -268,7 +212,7 @@ struct InviteFriendsOnboardingView: View {
         let contact = selectedContacts[sendIndex]
         let link = inviteLinks[contact.phone] ?? "https://weshouldcatchup.app"
         currentMessageRecipient = contact.phone
-        currentMessageBody = "Hey \(contact.name.components(separatedBy: " ").first ?? ""), we should catch up! Tap this link to connect with me: \(link)"
+        currentMessageBody = "I keep saying we should catch up. This connects us for a real call when we're both free: \(link)"
         showMessageComposer = true
     }
 }
