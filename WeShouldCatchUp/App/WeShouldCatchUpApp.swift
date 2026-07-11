@@ -220,6 +220,11 @@ struct OnboardingFlow: View {
     @ViewBuilder
     private var step: some View {
         switch viewModel.currentStep {
+        case .welcome:
+            WelcomeCarouselView(onFinished: {
+                viewModel.welcomeFinished()
+            })
+
         case .phoneEntry, .codeVerification:
             PhoneAuthView(viewModel: viewModel)
 

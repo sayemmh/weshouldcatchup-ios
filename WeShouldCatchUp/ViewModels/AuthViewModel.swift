@@ -24,11 +24,15 @@ class AuthViewModel: ObservableObject {
 
     init(isReturningUser: Bool = false) {
         self.isReturningUser = isReturningUser
+        // First-timers get the story before the mechanics; returning users
+        // skip straight to signing back in.
+        currentStep = isReturningUser ? .phoneEntry : .welcome
     }
 
     // MARK: - Onboarding Step Tracking
 
     enum OnboardingStep {
+        case welcome
         case phoneEntry
         case codeVerification
         case notificationPermission
@@ -39,6 +43,10 @@ class AuthViewModel: ObservableObject {
     }
 
     @Published var currentStep: OnboardingStep = .phoneEntry
+
+    func welcomeFinished() {
+        currentStep = .phoneEntry
+    }
 
     // MARK: - Phone Auth
 
