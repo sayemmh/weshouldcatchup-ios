@@ -13,14 +13,14 @@ struct TermsAgreementView: View {
                 Spacer()
 
                 SheetHeader(
-                    icon: "doc.text",
+                    icon: "checkmark.seal.fill",
                     title: "Before we start",
                     subtitle: "By using We Should Catch Up, you agree to our Terms of Service and Privacy Policy."
                 )
 
                 Card(padding: Space.xl) {
                     VStack(alignment: .leading, spacing: Space.md) {
-                        bulletPoint("Be respectful — no harassment, threats, or abuse")
+                        bulletPoint("Be respectful. No harassment, threats, or abuse")
                         bulletPoint("No objectionable or inappropriate content")
                         bulletPoint("Violations result in immediate account removal")
                         bulletPoint("Report concerns: support@weshouldcatchup.app")

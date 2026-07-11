@@ -82,7 +82,7 @@ struct TextButton: View {
 
 #Preview {
     VStack(spacing: 16) {
-        PrimaryButton(title: "I'm Free", systemImage: "hand.wave") {}
+        PrimaryButton(title: "I'm around", systemImage: "dot.radiowaves.left.and.right") {}
         PrimaryButton(title: "Loading", isLoading: true) {}
         PrimaryButton(title: "Disabled", isEnabled: false) {}
         SecondaryButton(title: "Catch up again", systemImage: "arrow.clockwise") {}

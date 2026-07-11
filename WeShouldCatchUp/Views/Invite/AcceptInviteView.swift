@@ -57,7 +57,7 @@ struct AcceptInviteView: View {
 
             // MARK: - Header
             SheetHeader(
-                icon: "person.badge.plus",
+                icon: "person.crop.circle.badge.plus",
                 title: "\(displayInviterName) wants to catch up with you",
                 subtitle: "whenever you're both free"
             )

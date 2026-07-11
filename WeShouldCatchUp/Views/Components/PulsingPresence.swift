@@ -48,7 +48,7 @@ struct PulsingPresence: View {
         // Live dot scale — banner indicator.
         PulsingPresence(coreSize: 10)
         // Ambient home state scale.
-        PulsingPresence(color: Palette.accent, coreSize: 72, ringCount: 3, icon: "hand.wave")
+        PulsingPresence(color: Palette.accent, coreSize: 72, ringCount: 3, icon: "dot.radiowaves.left.and.right")
     }
     .frame(maxWidth: .infinity, maxHeight: 400)
     .background(Palette.canvas)

@@ -16,7 +16,7 @@ struct NotificationPermissionView: View {
                 Spacer()
 
                 SheetHeader(
-                    icon: "bell",
+                    icon: "bell.badge.fill",
                     title: "Turn on notifications",
                     subtitle: "Get notified when a friend is free to catch up. You can change this anytime in Settings."
                 )

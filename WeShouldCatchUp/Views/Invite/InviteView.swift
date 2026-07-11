@@ -26,9 +26,9 @@ struct InviteView: View {
                     Spacer()
 
                     SheetHeader(
-                        icon: "paperplane",
-                        title: "Who do you keep meaning to call?",
-                        subtitle: "They'll get a personal invite — when you're both around, we connect you."
+                        icon: "paperplane.fill",
+                        title: "Who do you want to catch up with?",
+                        subtitle: "They get a personal invite. When you're both around, we connect you."
                     )
 
                     TextField("", text: $friendName, prompt: Text("Their first name").foregroundColor(Palette.inkTertiary))
@@ -123,7 +123,7 @@ struct InviteView: View {
 
     private func shareMessage(link: String) -> String {
         let name = friendName.trimmingCharacters(in: .whitespaces)
-        return "\(name) — I keep saying we should catch up, so I actually did something about it. When we're both free, this connects us for a real call: \(link)"
+        return "\(name), I keep saying we should catch up. This connects us for a real call when we're both free: \(link)"
     }
 }
 

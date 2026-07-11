@@ -56,7 +56,7 @@ struct CallEndedView: View {
 
                 // MARK: - Who else? nudge (quiet — the celebration stays the hero)
                 VStack(spacing: Space.md) {
-                    Text("Who else have you been meaning to catch up with?")
+                    Text("Who else do you want to catch up with?")
                         .font(Typography.footnote)
                         .foregroundColor(Palette.inkSecondary)
                         .multilineTextAlignment(.center)

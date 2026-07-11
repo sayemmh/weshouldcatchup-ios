@@ -67,7 +67,7 @@ struct MainView: View {
                 Button("Delete Account", role: .destructive) { showDeleteAccountAlert = true }
                 Button("Cancel", role: .cancel) { }
             } message: {
-                Text("Gentle mode only connects you when a friend is already around — it never pings anyone who isn't.")
+                Text("Gentle mode only connects you when a friend is already around.")
             }
             .alert("Are you really sure?", isPresented: $showSignOutConfirm) {
                 Button("Yes, Sign Out", role: .destructive) { signOut() }
@@ -146,7 +146,7 @@ struct MainView: View {
                         if live.isStarting {
                             ProgressView().tint(Palette.onAccent)
                         } else {
-                            Image(systemName: "hand.wave").font(.system(size: 28, weight: .regular))
+                            Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 26, weight: .medium))
                             Text("I'm around").font(Typography.button)
                         }
                     }
@@ -243,9 +243,9 @@ struct MainView: View {
 
     private var aroundSubtitle: String {
         if live.gentleMode {
-            return "Close the app and go about your day. We'll connect you when a friend's around too."
+            return "Close the app. We'll connect you when a friend is around too."
         }
-        return "Close the app and go about your day — we'll let your people know and connect you. Tap Stop anytime."
+        return "Close the app and go about your day. We'll notify you when a friend is around."
     }
 
     private func refreshPresenceHint() async {
@@ -265,9 +265,9 @@ struct MainView: View {
         } else if viewModel.queue.isEmpty {
             errorSection
             EmptyStateView(
-                icon: "person.2",
-                title: "Who do you keep meaning to call?",
-                subtitle: "Add the first person you always say “we should catch up” to. You'll land in each other's queues — then just tap “I'm around” whenever you're free.",
+                icon: "person.2.fill",
+                title: "Who do you want to catch up with?",
+                subtitle: "Add a friend and you'll land in each other's queues. Then tap “I'm around” whenever you're free.",
                 actionTitle: "Add your first person",
                 action: { showInviteView = true }
             )

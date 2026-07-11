@@ -49,7 +49,7 @@ export async function sendCatchUpPing(
     token: fcmToken,
     notification: {
       title: "We Should Catch Up",
-      body: `${fromUserName} is free to catch up \u{1F44B}`,
+      body: `${fromUserName} is around. Want to catch up?`,
     },
     data: {
       type: "catch_up_ping",
@@ -139,7 +139,7 @@ export async function sendPingExpired(
     token: fcmToken,
     notification: {
       title: "We Should Catch Up",
-      body: `You missed ${fromUserName} — they moved on. Next time!`,
+      body: `Missed ${fromUserName} this time. No worries.`,
     },
     data: {
       type: "ping_expired",
@@ -301,7 +301,7 @@ export async function sendRecatchRequest(
     token: fcmToken,
     notification: {
       title: "We Should Catch Up",
-      body: `${fromUserName} wants to catch up again \u{1F44B}`,
+      body: `${fromUserName} wants to catch up again`,
     },
     data: {
       type: "recatch_request",
@@ -426,7 +426,7 @@ export async function sendMissedConnection(
     token: fcmToken,
     notification: {
       title: "We Should Catch Up",
-      body: `You and ${otherName} were both around this week — the timing just missed. One of you only has to tap first 👋`,
+      body: `You and ${otherName} were both around this week but just missed. Try again?`,
     },
     data: {
       type: "missed_connection",
@@ -470,7 +470,7 @@ export async function sendStillAround(
     token: fcmToken,
     notification: {
       title: "Still around?",
-      body: "Your line's been open a while. Open the app to stay around — or ignore this and we'll quietly turn it off.",
+      body: "Still up for catching up? Open the app to stay around. Ignore this and we'll turn it off.",
     },
     data: {
       type: "still_around",

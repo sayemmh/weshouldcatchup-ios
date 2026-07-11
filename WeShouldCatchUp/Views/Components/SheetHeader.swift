@@ -34,7 +34,7 @@ struct SheetHeader: View {
 
 #Preview {
     SheetHeader(
-        icon: "hand.wave",
+        icon: "dot.radiowaves.left.and.right",
         title: "What's your name?",
         subtitle: "So friends know who's calling."
     )

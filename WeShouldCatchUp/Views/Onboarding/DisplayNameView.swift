@@ -53,7 +53,7 @@ struct DisplayNameView: View {
 
                 // MARK: - Headline
                 SheetHeader(
-                    icon: "person",
+                    icon: "person.crop.circle.fill",
                     title: "What should we call you?",
                     subtitle: "Just your first name is fine"
                 )

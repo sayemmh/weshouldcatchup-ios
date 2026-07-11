@@ -27,7 +27,7 @@ struct InviteFriendsOnboardingView: View {
                 Spacer()
 
                 SheetHeader(
-                    icon: "person.3",
+                    icon: "person.3.fill",
                     title: "Invite 3 friends",
                     subtitle: "The app works best when your people are on it. Pick 3 friends you'd actually want to catch up with."
                 )
@@ -212,7 +212,7 @@ struct InviteFriendsOnboardingView: View {
         let contact = selectedContacts[sendIndex]
         let link = inviteLinks[contact.phone] ?? "https://weshouldcatchup.app"
         currentMessageRecipient = contact.phone
-        currentMessageBody = "I keep saying we should catch up — so I actually did something about it. When we're both free, this connects us for a real call: \(link)"
+        currentMessageBody = "I keep saying we should catch up. This connects us for a real call when we're both free: \(link)"
         showMessageComposer = true
     }
 }

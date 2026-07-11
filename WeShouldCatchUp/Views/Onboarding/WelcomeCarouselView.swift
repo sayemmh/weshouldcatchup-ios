@@ -17,15 +17,15 @@ struct WelcomeCarouselView: View {
     private let slides: [Slide] = [
         Slide(
             headline: "“We should catch up.”",
-            body: "The most-said, least-kept promise between friends. Nobody schedules the call — so it never happens."
+            body: "Everyone says it. Nobody schedules the call, so it never happens."
         ),
         Slide(
             headline: "Just say you're around.",
-            body: "Flip it on while you walk, drive, or do the dishes. Close the app and go about your day — it stays on until you turn it off."
+            body: "Turn it on while you walk, drive, or do the dishes. Close the app. It stays on until you turn it off."
         ),
         Slide(
             headline: "We connect you, live.",
-            body: "The moment a friend you've been meaning to call is around too, your phones ring each other. One tap, real voices."
+            body: "When a friend is around too, we ring you both. One tap and you're talking."
         ),
     ]
 
@@ -99,16 +99,11 @@ struct WelcomeCarouselView: View {
     private func slideArt(index: Int) -> some View {
         switch index {
         case 0:
-            HStack(spacing: Space.xxxl) {
-                Image(systemName: "bubble.left")
-                    .font(.system(size: 56, weight: .light))
-                    .foregroundColor(Palette.inkTertiary)
-                Image(systemName: "bubble.right")
-                    .font(.system(size: 56, weight: .light))
-                    .foregroundColor(Palette.accent.opacity(0.5))
-            }
+            Image(systemName: "bubble.left.and.bubble.right.fill")
+                .font(.system(size: 64, weight: .regular))
+                .foregroundStyle(Palette.accent, Palette.accentSoft)
         case 1:
-            PulsingPresence(color: Palette.accent, coreSize: 76, ringCount: 3, icon: "hand.wave")
+            PulsingPresence(color: Palette.accent, coreSize: 76, ringCount: 3, icon: "dot.radiowaves.left.and.right")
         default:
             HStack(spacing: Space.xxxl) {
                 PulsingPresence(color: Palette.success, coreSize: 44, ringCount: 2)

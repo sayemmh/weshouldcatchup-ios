@@ -20,7 +20,7 @@ struct PhoneAuthView: View {
             ScrollView {
                 VStack(spacing: Space.xxxl) {
                     SheetHeader(
-                        icon: "phone",
+                        icon: "phone.fill",
                         title: "Let's get you set up",
                         subtitle: "We'll send you a code to verify your number."
                     )
