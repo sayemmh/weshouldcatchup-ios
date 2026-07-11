@@ -6,7 +6,7 @@ import FirebaseAuth
 struct GoLiveResponse: Codable {
     let status: String
     let liveSince: String?
-    let liveTTL: String?
+    let interruptionMode: String?
 }
 
 struct AcceptPingResponse: Codable {
@@ -46,7 +46,13 @@ struct CancelLiveResponse: Codable {
 struct MeResponse: Codable {
     let displayName: String
     let status: String
-    let liveTTL: String?
+    let liveTTL: String?          // legacy timed-window field; nil on new sessions
+    let liveSince: String?
+    let interruptionMode: String?
+}
+
+struct PresenceHintResponse: Codable {
+    let friendsAroundThisWeek: Int
 }
 
 struct InviteInfoResponse: Codable {
@@ -187,9 +193,20 @@ final class APIService {
 
     // MARK: - Live Status
 
-    /// POST /go-live -- Sets the current user's status to "live".
-    func goLive() async throws -> GoLiveResponse {
-        let request = try await authorizedRequest(path: "/go-live", method: "POST")
+    /// POST /go-live -- Turns "I'm around" ON. Stays on (server-side flag, no
+    /// expiry) until /cancel-live. interruptionMode: "normal" | "gentle".
+    func goLive(interruptionMode: String = "normal") async throws -> GoLiveResponse {
+        let request = try await authorizedRequest(
+            path: "/go-live",
+            method: "POST",
+            body: ["interruptionMode": interruptionMode]
+        )
+        return try await execute(request)
+    }
+
+    /// GET /presence-hint -- Aggregate "N friends were around this week" count.
+    func fetchPresenceHint() async throws -> PresenceHintResponse {
+        let request = try await authorizedRequest(path: "/presence-hint", method: "GET")
         return try await execute(request)
     }
 

@@ -1,68 +1,73 @@
 import SwiftUI
 
 // MARK: - MainView
+//
+// The home screen IS the ambient availability surface. When you're around,
+// there's no separate "searching" screen to stare at — the queue stays
+// visible and a calm live state sits where the button was.
 
 struct MainView: View {
 
     @StateObject private var viewModel = QueueViewModel()
+    @StateObject private var live = LiveViewModel()
     @State private var showInviteView: Bool = false
     @State private var showCallHistory: Bool = false
-    @State private var navigateToLive: Bool = false
     @State private var showSignOutAlert: Bool = false
     @State private var showSignOutConfirm: Bool = false
     @State private var showDeleteAccountAlert: Bool = false
     @State private var showDeleteAccountConfirm: Bool = false
     @State private var isDeletingAccount: Bool = false
-    @State private var liveUntil: Date?
-    @State private var isStoppingLive: Bool = false
+    @State private var friendsAroundThisWeek: Int?
 
     var body: some View {
         NavigationStack {
             ZStack {
-                Constants.Colors.canvas.ignoresSafeArea()
+                Palette.canvas.ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    liveBanner
-
                     ScrollView {
                         queueContent
                             .padding(.bottom, Space.sm)
                     }
                     .refreshable { await viewModel.fetchQueue() }
 
-                    imFreeSection
+                    presenceSection
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("We Should Catch Up")
-                        .font(.fraunces(19, weight: .semiBold))
-                        .foregroundColor(Constants.Colors.textPrimary)
+                        .font(Typography.headline)
+                        .foregroundColor(Palette.ink)
                 }
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button { showSignOutAlert = true } label: {
                         Image(systemName: "line.3.horizontal")
                             .font(.system(size: 16, weight: .regular))
-                            .foregroundColor(Constants.Colors.textSecondary)
+                            .foregroundColor(Palette.inkSecondary)
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button { showInviteView = true } label: {
                         Image(systemName: "plus")
                             .font(.system(size: 17, weight: .regular))
-                            .foregroundColor(Constants.Colors.textPrimary)
+                            .foregroundColor(Palette.ink)
                     }
                 }
             }
             .sheet(isPresented: $showInviteView) { InviteView() }
             .sheet(isPresented: $showCallHistory) { CallHistoryView() }
-            .navigationDestination(isPresented: $navigateToLive) { LiveWaitingView() }
             .confirmationDialog("Account", isPresented: $showSignOutAlert) {
+                Button(live.gentleMode ? "Gentle mode: on  ✓" : "Gentle mode: off") {
+                    live.gentleMode.toggle()
+                }
                 Button("Sign Out") { showSignOutConfirm = true }
                 Link("Contact Support", destination: URL(string: "mailto:support@weshouldcatchup.app")!)
                 Button("Delete Account", role: .destructive) { showDeleteAccountAlert = true }
                 Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("Gentle mode only connects you when a friend is already around — it never pings anyone who isn't.")
             }
             .alert("Are you really sure?", isPresented: $showSignOutConfirm) {
                 Button("Yes, Sign Out", role: .destructive) { signOut() }
@@ -79,21 +84,23 @@ struct MainView: View {
             .alert("Are you absolutely sure?", isPresented: $showDeleteAccountConfirm) {
                 Button("Yes, Delete Everything", role: .destructive) { Task { await deleteAccount() } }
                 Button("Cancel", role: .cancel) { }
-            } message: {
-                Text("Your account, call history, and all connections will be permanently erased.")
             }
             .task {
                 await viewModel.fetchQueue()
-                await refreshLiveStatus()
+                await live.refresh()
+                await refreshPresenceHint()
             }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
-                Task { await viewModel.fetchQueue(); await refreshLiveStatus() }
-            }
-            .onChange(of: navigateToLive) { isShowing in
-                if !isShowing { Task { await refreshLiveStatus() } }
+                Task {
+                    await viewModel.fetchQueue()
+                    await live.refresh()
+                    await refreshPresenceHint()
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .queueUpdated)) { _ in
-                Task { await viewModel.fetchQueue() }
+                // Also fired locally after a call ends — the server may have
+                // resumed "around" for us, so reconcile live state too.
+                Task { await viewModel.fetchQueue(); await live.refresh() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .recatchRequest)) { _ in
                 Task { await viewModel.fetchQueue() }
@@ -104,90 +111,142 @@ struct MainView: View {
         }
     }
 
-    // MARK: - Live Banner
+    // MARK: - Presence (the ambient bottom section)
 
     @ViewBuilder
-    private var liveBanner: some View {
-        if let until = liveUntil, until > Date() {
-            HStack(spacing: Space.md) {
-                LiveDot()
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("You're available")
-                        .font(.inter(14, weight: .semiBold))
-                        .foregroundColor(Constants.Colors.textPrimary)
-                    Text("We're pinging your queue — \(minutesLeft(until)) min left. Feel free to close the app.")
-                        .font(Typography.caption)
-                        .foregroundColor(Constants.Colors.textSecondary)
-                }
-                Spacer()
-                Button { Task { await stopLive() } } label: {
-                    if isStoppingLive {
-                        ProgressView().tint(Constants.Colors.textSecondary)
-                    } else {
-                        Text("Stop").font(.inter(13, weight: .semiBold))
-                            .foregroundColor(Constants.Colors.accent)
-                    }
-                }
-                .buttonStyle(.pressable)
-                .disabled(isStoppingLive)
-            }
-            .padding(.horizontal, Space.lg)
-            .padding(.vertical, Space.md)
-            .background(Constants.Colors.success.opacity(0.10))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-            .padding(.horizontal, Space.lg)
-            .padding(.top, Space.sm)
-            .transition(.move(edge: .top).combined(with: .opacity))
-        }
-    }
-
-    private func minutesLeft(_ until: Date) -> Int { max(1, Int((until.timeIntervalSinceNow / 60.0).rounded())) }
-
-    @MainActor
-    private func refreshLiveStatus() async {
-        guard let me = try? await APIService.shared.fetchMe() else { return }
-        withAnimation(Motion.spring) {
-            if me.status == "live", let s = me.liveTTL, let ttl = ISO8601DateFormatter().date(from: s) {
-                liveUntil = ttl
+    private var presenceSection: some View {
+        Group {
+            if live.isAround {
+                aroundState
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else {
-                liveUntil = nil
+                imAroundButton
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
+        .animation(Motion.spring, value: live.isAround)
     }
 
-    @MainActor
-    private func stopLive() async {
-        isStoppingLive = true
-        _ = try? await APIService.shared.cancelLive()
-        withAnimation(Motion.spring) { liveUntil = nil }
-        isStoppingLive = false
-    }
-
-    // MARK: - I'm Free
-
-    private var imFreeSection: some View {
+    /// Idle: the one confident action on the screen.
+    private var imAroundButton: some View {
         VStack(spacing: Space.sm) {
-            Button { navigateToLive = true } label: {
+            Button {
+                Haptics.medium()
+                Task { await live.goAround() }
+            } label: {
                 ZStack {
                     Circle()
-                        .fill(Constants.Colors.accent)
+                        .fill(Palette.accent)
                         .frame(width: 140, height: 140)
                         .raisedElevation()
                     VStack(spacing: Space.xs) {
-                        Image(systemName: "hand.wave").font(.system(size: 28, weight: .regular))
-                        Text("I'm Free").font(.inter(15, weight: .semiBold))
+                        if live.isStarting {
+                            ProgressView().tint(Palette.onAccent)
+                        } else {
+                            Image(systemName: "hand.wave").font(.system(size: 28, weight: .regular))
+                            Text("I'm around").font(Typography.button)
+                        }
                     }
-                    .foregroundColor(Constants.Colors.onAccent)
+                    .foregroundColor(Palette.onAccent)
                 }
             }
             .buttonStyle(.pressableHaptic)
+            .disabled(live.isStarting)
+            .contextMenu {
+                Button {
+                    live.gentleMode.toggle()
+                } label: {
+                    Label(
+                        live.gentleMode ? "Gentle mode is on" : "Turn on gentle mode",
+                        systemImage: live.gentleMode ? "checkmark.circle.fill" : "moon"
+                    )
+                }
+                Text("Only connect when a friend is already around")
+            }
 
-            Text("Tap when you have a few minutes")
+            Text("Tap while you walk, drive, or do the dishes")
                 .font(Typography.caption)
-                .foregroundColor(Constants.Colors.textTertiary)
+                .foregroundColor(Palette.inkTertiary)
+
+            if let count = friendsAroundThisWeek, count > 0 {
+                Text("\(count) \(count == 1 ? "friend was" : "friends were") around this week")
+                    .font(Typography.caption)
+                    .foregroundColor(Palette.success)
+            }
+
+            if let error = live.errorMessage {
+                Text(error)
+                    .font(Typography.footnote)
+                    .foregroundColor(Palette.destructive)
+            }
         }
         .padding(.top, Space.lg)
         .padding(.bottom, 44)
+    }
+
+    /// Around: the calm live state. On until YOU turn it off — closing the
+    /// app, playing music, or switching apps never stops it.
+    private var aroundState: some View {
+        VStack(spacing: Space.md) {
+            PulsingPresence(color: Palette.success, coreSize: 14, ringCount: 2)
+                .frame(height: 44)
+
+            VStack(spacing: Space.xs) {
+                Text("You're around")
+                    .font(Typography.titleSmall)
+                    .foregroundColor(Palette.ink)
+
+                Text(aroundSubtitle)
+                    .font(Typography.footnote)
+                    .foregroundColor(Palette.inkSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Space.xxl)
+
+                if let name = live.currentlyPingingName {
+                    Text("Reaching out to \(name)…")
+                        .font(Typography.footnote)
+                        .foregroundColor(Palette.accent)
+                        .padding(.top, Space.xs)
+                        .transition(.opacity)
+                }
+            }
+
+            Button {
+                Haptics.light()
+                Task { await live.stopBeingAround() }
+            } label: {
+                HStack(spacing: Space.xs) {
+                    if live.isStopping {
+                        ProgressView().tint(Palette.inkSecondary)
+                    } else {
+                        Text("Stop")
+                            .font(Typography.callout)
+                    }
+                }
+                .foregroundColor(Palette.inkSecondary)
+                .padding(.horizontal, Space.xxl)
+                .padding(.vertical, Space.md)
+                .background(Palette.surface)
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Palette.hairline, lineWidth: 1))
+            }
+            .buttonStyle(.pressable)
+            .disabled(live.isStopping)
+        }
+        .padding(.top, Space.lg)
+        .padding(.bottom, 44)
+        .animation(Motion.fade, value: live.currentlyPingingName)
+    }
+
+    private var aroundSubtitle: String {
+        if live.gentleMode {
+            return "Close the app and go about your day. We'll connect you when a friend's around too."
+        }
+        return "Close the app and go about your day — we'll let your people know and connect you. Tap Stop anytime."
+    }
+
+    private func refreshPresenceHint() async {
+        friendsAroundThisWeek = try? await APIService.shared.fetchPresenceHint().friendsAroundThisWeek
     }
 
     // MARK: - Queue content
@@ -204,9 +263,9 @@ struct MainView: View {
             errorSection
             EmptyStateView(
                 icon: "person.2",
-                title: "No one in your queue yet",
-                subtitle: "Invite a friend and you'll land in each other's queue. Tap “I'm Free” and we'll connect you when you're both around.",
-                actionTitle: "Send an invite",
+                title: "Who do you keep meaning to call?",
+                subtitle: "Add the first person you always say “we should catch up” to. You'll land in each other's queues — then just tap “I'm around” whenever you're free.",
+                actionTitle: "Add your first person",
                 action: { showInviteView = true }
             )
             .padding(.top, Space.xxxl)
@@ -262,9 +321,9 @@ struct MainView: View {
         Button { showCallHistory = true } label: {
             HStack(spacing: 6) {
                 Image(systemName: "clock").font(.system(size: 12, weight: .regular))
-                Text("Call History").font(.inter(13, weight: .medium))
+                Text("Call History").font(Typography.footnote)
             }
-            .foregroundColor(Constants.Colors.textSecondary)
+            .foregroundColor(Palette.inkSecondary)
             .padding(.vertical, Space.lg)
         }
         .buttonStyle(.pressable)
@@ -291,27 +350,9 @@ struct MainView: View {
         if let errorMessage = viewModel.errorMessage {
             Text(errorMessage)
                 .font(Typography.caption)
-                .foregroundColor(Constants.Colors.destructive)
+                .foregroundColor(Palette.destructive)
                 .padding(.horizontal, Space.xxl)
                 .padding(.top, Space.sm)
-        }
-    }
-}
-
-// MARK: - Live Dot (pulsing availability indicator)
-
-struct LiveDot: View {
-    @State private var pulse = false
-    var body: some View {
-        ZStack {
-            Circle().fill(Constants.Colors.success.opacity(0.35))
-                .frame(width: 16, height: 16)
-                .scaleEffect(pulse ? 1.4 : 0.8)
-                .opacity(pulse ? 0 : 0.8)
-            Circle().fill(Constants.Colors.success).frame(width: 8, height: 8)
-        }
-        .onAppear {
-            withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { pulse = true }
         }
     }
 }

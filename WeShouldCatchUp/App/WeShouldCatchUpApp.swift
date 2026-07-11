@@ -65,9 +65,9 @@ struct RootView: View {
                 MainView()
             }
         }
-        // Global incoming ping handler — only fires when LiveWaitingView is NOT active
+        // Global incoming ping handler — RootView is the single owner of all
+        // ping/call presentation (there is no separate live screen anymore).
         .onReceive(NotificationCenter.default.publisher(for: .incomingCatchUpPing)) { notification in
-            guard !LiveViewModel.isActive else { return }
             guard let info = notification.userInfo,
                   let fromName = info["fromUserName"] as? String,
                   let catchupId = info["catchupId"] as? String,
@@ -81,10 +81,9 @@ struct RootView: View {
                 globalOverlay = .incomingPing(name: fromName, catchupId: catchupId, callId: callId)
             }
         }
-        // Global call_ready handler — User A receives this when User B accepts,
-        // even if User A is no longer on LiveWaitingView.
+        // Global call_ready handler — the around user receives this when a
+        // friend accepts, wherever they are in the app.
         .onReceive(NotificationCenter.default.publisher(for: .callReady)) { notification in
-            guard !LiveViewModel.isActive else { return }
             guard let info = notification.userInfo,
                   let fromUserName = info["fromUserName"] as? String,
                   let callId = info["callId"] as? String
@@ -186,6 +185,9 @@ struct RootView: View {
                     durationSeconds: duration,
                     onDismiss: {
                         globalOverlay = nil
+                        // Reconcile home state: the pair just moved to Caught Up,
+                        // and the server may have resumed "around" for us.
+                        NotificationCenter.default.post(name: .queueUpdated, object: nil)
                     }
                 )
             }

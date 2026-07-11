@@ -1,216 +1,95 @@
 import Foundation
 import Combine
 
-/// Manages the "I'm Free" live state and incoming pings.
+/// The ambient "I'm around" presence state.
+///
+/// Availability is an on/off toggle that lives on the SERVER — switching apps,
+/// playing music, locking the phone, or closing the app never turn it off.
+/// This view model just mirrors that flag and the little bit of rotation
+/// context the server pushes down. All ping/call presentation is owned by
+/// RootView's single overlay; this type deliberately knows nothing about calls.
 @MainActor
 class LiveViewModel: ObservableObject {
 
-    // MARK: - Static Flag
-
-    /// True when LiveWaitingView is active, so RootView doesn't double-handle pings.
-    static var isActive = false
-
     // MARK: - Published State
 
-    enum LiveState: Equatable {
-        case idle
-        case goingLive          // Sending request to backend
-        case searching          // Rotation engine is pinging people
-        case waitingPassively   // Queue exhausted, staying live until TTL
-        case noMatch            // TTL expired, nobody was free
-    }
-
-    @Published var state: LiveState = .idle
-    @Published var liveTTL: Date?
+    /// Whether the user is currently around (server status == "live").
+    @Published var isAround: Bool = false
+    /// When they flipped it on — for "around since" display.
+    @Published var aroundSince: Date?
+    /// True while the go-live request is in flight.
+    @Published var isStarting: Bool = false
+    /// True while the stop request is in flight.
+    @Published var isStopping: Bool = false
+    /// Who the server is currently reaching out to (from rotation_update pushes).
+    /// Server-driven only — never simulated, so it's always honest.
+    @Published var currentlyPingingName: String?
     @Published var errorMessage: String?
 
-    // MARK: - Rotation Progress
-
-    @Published var queue: [QueueItem] = []
-    @Published var currentlyPingingUserId: String?
-    @Published var currentlyPingingName: String?
-    /// User IDs that have already been pinged (no response).
-    @Published var passedUserIds: Set<String> = []
-
-    // MARK: - Incoming Ping
-
-    @Published var incomingPingFromName: String?
-    @Published var incomingPingCatchupId: String?
-    @Published var incomingPingCallId: String?
-    @Published var showIncomingPing: Bool = false
-
-    // MARK: - Connection Result
-
-    @Published var connectedCallId: String?
-    @Published var connectedAgoraChannel: String?
-    @Published var connectedAgoraToken: String?
-    @Published var connectedOtherUserName: String?
-
-    // MARK: - Call Ended
-
-    @Published var showCallEnded: Bool = false
-    @Published var callEndedName: String = ""
-    @Published var callEndedDuration: Int = 0
+    /// "Only if a friend's already around" — never cold-ping anyone.
+    /// Sticky preference, sent with each go-live.
+    @Published var gentleMode: Bool = UserDefaults.standard.bool(forKey: "gentleMode") {
+        didSet { UserDefaults.standard.set(gentleMode, forKey: "gentleMode") }
+    }
 
     // MARK: - Observers
 
     private var cancellables = Set<AnyCancellable>()
 
     init() {
-        observeNotifications()
-    }
-
-    private func observeNotifications() {
-        // Listen for incoming pings (mutual-live scenario: User B is also on LiveWaitingView)
-        NotificationCenter.default.publisher(for: .incomingCatchUpPing)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                guard let info = notification.userInfo,
-                      let fromName = info["fromUserName"] as? String,
-                      let catchupId = info["catchupId"] as? String,
-                      let callId = info["callId"] as? String
-                else { return }
-                self?.handlePing(fromName: fromName, catchupId: catchupId, callId: callId)
-            }
-            .store(in: &cancellables)
-
-        // Listen for rotation_update (server tells us who's currently being pinged)
+        // The only rotation context we surface: who's being reached out to.
         NotificationCenter.default.publisher(for: .rotationUpdate)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] notification in
-                guard let self,
-                      let info = notification.userInfo,
-                      let userId = info["pingingUserId"] as? String,
+                guard let info = notification.userInfo,
                       let name = info["pingingUserName"] as? String
                 else { return }
-                // Mark previous person as passed
-                if let prev = self.currentlyPingingUserId {
-                    self.passedUserIds.insert(prev)
-                }
-                self.currentlyPingingUserId = userId
-                self.currentlyPingingName = name
-            }
-            .store(in: &cancellables)
-
-        // Listen for call_ready (User A receives this when User B accepts)
-        NotificationCenter.default.publisher(for: .callReady)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                guard let info = notification.userInfo,
-                      let fromUserName = info["fromUserName"] as? String,
-                      let callId = info["callId"] as? String
-                else { return }
-                Task { [weak self] in
-                    await self?.handleCallReady(callId: callId, otherUserName: fromUserName)
-                }
+                self?.currentlyPingingName = name
             }
             .store(in: &cancellables)
     }
 
-    // MARK: - Call Ready (User A flow)
+    // MARK: - Toggle
 
-    private func handleCallReady(callId: String, otherUserName: String) async {
-        do {
-            let response = try await APIService.shared.joinCall(callId: callId)
-            connectedCallId = response.callId
-            connectedAgoraChannel = response.agoraChannel
-            connectedAgoraToken = response.agoraToken
-            connectedOtherUserName = otherUserName
-        } catch {
-            errorMessage = "Couldn't join the call. Please try again."
-        }
-    }
-
-    // MARK: - Go Live
-
-    func goLive() async {
-        state = .goingLive
+    func goAround() async {
+        isStarting = true
         errorMessage = nil
-
-        // Fetch queue so we can show who's being pinged.
         do {
-            queue = try await APIService.shared.fetchQueue()
+            let response = try await APIService.shared.goLive(
+                interruptionMode: gentleMode ? "gentle" : "normal"
+            )
+            isAround = true
+            aroundSince = response.liveSince.flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date()
         } catch {
-            // Non-fatal — UI just won't show the queue list.
-            queue = []
+            errorMessage = "Couldn't turn that on. Please try again."
         }
-
-        do {
-            let response = try await APIService.shared.goLive()
-            state = .searching
-
-            if let ttlString = response.liveTTL,
-               let ttlDate = ISO8601DateFormatter().date(from: ttlString) {
-                liveTTL = ttlDate
-                scheduleTimeout(at: ttlDate)
-            }
-        } catch {
-            errorMessage = "Couldn't go live. Please try again."
-            state = .idle
-        }
+        isStarting = false
     }
 
-    func cancelLive() async {
+    func stopBeingAround() async {
+        isStopping = true
         do {
             try await APIService.shared.cancelLive()
         } catch {
-            // Best effort — reset local state either way.
+            // Best effort — reset local state either way; /me reconciles later.
         }
-        state = .idle
-        liveTTL = nil
+        isAround = false
+        aroundSince = nil
+        currentlyPingingName = nil
+        isStopping = false
     }
 
-    // MARK: - Handle Incoming Ping
-
-    func handlePing(fromName: String, catchupId: String, callId: String) {
-        incomingPingFromName = fromName
-        incomingPingCatchupId = catchupId
-        incomingPingCallId = callId
-        showIncomingPing = true
-    }
-
-    func acceptPing() async {
-        guard let catchupId = incomingPingCatchupId,
-              let callId = incomingPingCallId else { return }
-
-        do {
-            let response = try await APIService.shared.acceptPing(catchupId: catchupId, callId: callId)
-            connectedCallId = response.callId
-            connectedAgoraChannel = response.agoraChannel
-            connectedAgoraToken = response.agoraToken
-            connectedOtherUserName = incomingPingFromName
-            showIncomingPing = false
-        } catch {
-            if case APIError.httpError(let code, _) = error, code == 409 || code == 410 {
-                errorMessage = "Too late — \(incomingPingFromName ?? "they") already moved on. Next time!"
-            } else {
-                errorMessage = "Couldn't connect. They may no longer be free."
-            }
-            showIncomingPing = false
-        }
-    }
-
-    func declinePing() {
-        showIncomingPing = false
-        incomingPingFromName = nil
-        incomingPingCatchupId = nil
-        incomingPingCallId = nil
-    }
-
-    // MARK: - Timeout
-
-    private func scheduleTimeout(at date: Date) {
-        let delay = date.timeIntervalSinceNow
-        guard delay > 0 else {
-            state = .noMatch
-            return
-        }
-
-        Task {
-            try? await Task.sleep(for: .seconds(delay))
-            if state == .searching || state == .waitingPassively {
-                state = .noMatch
-            }
+    /// Reconcile with the server on launch/foreground. The server is the only
+    /// source of truth — this is what makes the state honest after the app was
+    /// closed, a call happened, or the soft check-in auto-paused availability.
+    func refresh() async {
+        guard let me = try? await APIService.shared.fetchMe() else { return }
+        isAround = (me.status == "live")
+        if isAround {
+            aroundSince = me.liveSince.flatMap { ISO8601DateFormatter().date(from: $0) }
+        } else {
+            aroundSince = nil
+            currentlyPingingName = nil
         }
     }
 }
