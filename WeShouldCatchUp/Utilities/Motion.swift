@@ -12,6 +12,8 @@ enum Motion {
     static let press = Animation.spring(response: 0.28, dampingFraction: 0.70)
     /// Simple opacity/cross-fades.
     static let fade = Animation.easeInOut(duration: 0.22)
+    /// Ambient presence breathing — the one shared pulse (see PulsingPresence).
+    static let pulse = Animation.easeInOut(duration: 1.4).repeatForever(autoreverses: true)
 }
 
 // MARK: - Haptics
@@ -20,6 +22,7 @@ enum Haptics {
     static func light() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     static func medium() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
     static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
 }
 
 // MARK: - Pressable Button Style
