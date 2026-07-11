@@ -35,7 +35,7 @@ struct IncomingPingView: View {
 
     var body: some View {
         ZStack {
-            Constants.Colors.background
+            Palette.canvas
                 .ignoresSafeArea()
 
             VStack(spacing: 32) {
@@ -55,6 +55,10 @@ struct IncomingPingView: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 32)
         }
+        .onAppear {
+            // A friend being around is good news.
+            Haptics.success()
+        }
         .task {
             await startCountdown()
         }
@@ -64,25 +68,16 @@ struct IncomingPingView: View {
 
     private var callerSection: some View {
         VStack(spacing: 16) {
-            // Avatar
-            ZStack {
-                Circle()
-                    .fill(Constants.Colors.primary.opacity(0.10))
-                    .frame(width: 80, height: 80)
-
-                Text(String(callerName.prefix(1)).uppercased())
-                    .font(.fraunces(28, weight: .bold))
-                    .foregroundColor(Constants.Colors.primary)
-            }
+            AvatarView(name: callerName, size: 80)
 
             VStack(spacing: 4) {
                 Text(callerName)
-                    .font(.fraunces(26, weight: .semiBold))
-                    .foregroundColor(Constants.Colors.textPrimary)
+                    .font(Typography.display)
+                    .foregroundColor(Palette.ink)
 
                 Text("is free to catch up")
-                    .font(.inter(16, weight: .regular))
-                    .foregroundColor(Constants.Colors.textSecondary)
+                    .font(Typography.body)
+                    .foregroundColor(Palette.inkSecondary)
             }
             .multilineTextAlignment(.center)
         }
@@ -94,25 +89,26 @@ struct IncomingPingView: View {
         ZStack {
             // Background ring
             Circle()
-                .stroke(Constants.Colors.border, lineWidth: 4)
+                .stroke(Palette.hairline, lineWidth: 4)
                 .frame(width: 72, height: 72)
 
             // Progress ring
             Circle()
                 .trim(from: 0, to: countdownProgress)
                 .stroke(
-                    countdownProgress > 0.3 ? Constants.Colors.primary : Color.red,
+                    countdownProgress > 0.3 ? Palette.accent : Palette.destructive,
                     style: StrokeStyle(lineWidth: 4, lineCap: .round)
                 )
                 .frame(width: 72, height: 72)
                 .rotationEffect(.degrees(-90))
                 .animation(.linear(duration: 1), value: secondsRemaining)
 
-            // Timer text
+            // Timer text — system font kept: Typography has no monospaced-digit
+            // numeric token, and the countdown must not jitter as digits change.
             Text("\(secondsRemaining)s")
                 .font(.title2.monospacedDigit())
                 .fontWeight(.medium)
-                .foregroundColor(countdownProgress > 0.3 ? Constants.Colors.textPrimary : .red)
+                .foregroundColor(countdownProgress > 0.3 ? Palette.ink : Palette.destructive)
         }
     }
 
@@ -120,30 +116,17 @@ struct IncomingPingView: View {
 
     private var actionButtons: some View {
         VStack(spacing: 14) {
-            // Join button
-            Button {
+            PrimaryButton(title: "Join") {
                 timerActive = false
                 onAccept()
-            } label: {
-                Text("Join")
-                    .font(.inter(17, weight: .semiBold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(Constants.Colors.primary)
-                    .foregroundColor(.white)
-                    .cornerRadius(28)
             }
 
-            // Not now button
-            Button {
+            // Guilt-free decline — lowest possible emphasis.
+            TextButton(title: "Not now") {
                 timerActive = false
                 onDecline()
-            } label: {
-                Text("Not now")
-                    .font(.inter(15, weight: .medium))
-                    .foregroundColor(Constants.Colors.textSecondary)
-                    .padding(.vertical, 10)
             }
+            .padding(.vertical, 10)
         }
         .padding(.bottom, 16)
     }

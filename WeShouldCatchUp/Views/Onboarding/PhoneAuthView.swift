@@ -6,14 +6,24 @@ struct PhoneAuthView: View {
 
     @ObservedObject var viewModel: AuthViewModel
 
+    private enum Field {
+        case phone, code
+    }
+
+    @FocusState private var focusedField: Field?
+
     var body: some View {
         ZStack {
-            Constants.Colors.background
+            Palette.canvas
                 .ignoresSafeArea()
 
             ScrollView {
-                VStack(spacing: 32) {
-                    headerSection
+                VStack(spacing: Space.xxxl) {
+                    SheetHeader(
+                        icon: "phone",
+                        title: "Let's get you set up",
+                        subtitle: "We'll send you a code to verify your number."
+                    )
                     if viewModel.isCodeSent {
                         verificationSection
                     } else {
@@ -21,122 +31,63 @@ struct PhoneAuthView: View {
                     }
                     errorSection
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, Space.xxl)
                 .padding(.top, 60)
             }
-        }
-    }
-
-    // MARK: - Header
-
-    private var headerSection: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "phone")
-                .font(.system(size: 48, weight: .light))
-                .foregroundColor(Constants.Colors.primary)
-
-            Text("Let's get you set up")
-                .font(.fraunces(28, weight: .semiBold))
-                .foregroundColor(Constants.Colors.textPrimary)
-
-            Text("We'll send you a code to verify your number.")
-                .font(.inter(15, weight: .regular))
-                .foregroundColor(Constants.Colors.textSecondary)
-                .multilineTextAlignment(.center)
         }
     }
 
     // MARK: - Phone Input
 
     private var phoneInputSection: some View {
-        VStack(spacing: 20) {
-            TextField("", text: $viewModel.phoneNumber, prompt: Text("Phone number").foregroundColor(Constants.Colors.textTertiary))
+        VStack(spacing: Space.xl) {
+            TextField("", text: $viewModel.phoneNumber, prompt: Text("Phone number").foregroundColor(Palette.inkTertiary))
                 .keyboardType(.phonePad)
-                .foregroundColor(Constants.Colors.textPrimary)
-                .font(.inter(17, weight: .regular))
-                .padding()
-                .background(Color.white)
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Constants.Colors.border, lineWidth: 1)
-                )
+                .font(Typography.bodyLarge)
+                .focused($focusedField, equals: .phone)
+                .appTextField(focused: focusedField == .phone)
 
-            Button {
+            PrimaryButton(
+                title: "Send Code",
+                isLoading: viewModel.isLoading
+            ) {
                 Task { await viewModel.sendVerificationCode() }
-            } label: {
-                HStack(spacing: 8) {
-                    if viewModel.isLoading {
-                        ProgressView()
-                            .tint(.white)
-                    }
-                    Text(viewModel.isLoading ? "Sending..." : "Send Code")
-                        .font(.inter(15, weight: .semiBold))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Constants.Colors.primary.opacity(viewModel.isLoading ? 0.5 : 1.0))
-                .foregroundColor(.white)
-                .cornerRadius(28)
             }
-            .disabled(viewModel.isLoading)
         }
     }
 
     // MARK: - Verification Code Input
 
     private var verificationSection: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: Space.xl) {
             Text("Enter the 6-digit code we sent to \(viewModel.phoneNumber)")
-                .font(.inter(15, weight: .regular))
-                .foregroundColor(Constants.Colors.textSecondary)
+                .font(Typography.body)
+                .foregroundColor(Palette.inkSecondary)
                 .multilineTextAlignment(.center)
 
-            TextField("", text: $viewModel.verificationCode, prompt: Text("000000").foregroundColor(Constants.Colors.textTertiary))
+            TextField("", text: $viewModel.verificationCode, prompt: Text("000000").foregroundColor(Palette.inkTertiary))
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.center)
-                .font(.title2.monospacedDigit())
-                .foregroundColor(Constants.Colors.textPrimary)
-                .padding()
-                .background(Color.white)
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Constants.Colors.border, lineWidth: 1)
-                )
+                .font(Typography.bodyLarge.monospacedDigit())
+                .focused($focusedField, equals: .code)
+                .appTextField(focused: focusedField == .code)
                 .onChange(of: viewModel.verificationCode) { newValue in
                     if newValue.count > 6 {
                         viewModel.verificationCode = String(newValue.prefix(6))
                     }
                 }
 
-            Button {
+            PrimaryButton(
+                title: "Verify",
+                isLoading: viewModel.isLoading
+            ) {
                 Task { await viewModel.verifyCode() }
-            } label: {
-                HStack(spacing: 8) {
-                    if viewModel.isLoading {
-                        ProgressView()
-                            .tint(.white)
-                    }
-                    Text(viewModel.isLoading ? "Verifying..." : "Verify")
-                        .font(.inter(15, weight: .semiBold))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Constants.Colors.primary.opacity(viewModel.isLoading ? 0.5 : 1.0))
-                .foregroundColor(.white)
-                .cornerRadius(28)
             }
-            .disabled(viewModel.isLoading)
 
-            Button {
+            TextButton(title: "Use a different number") {
                 viewModel.isCodeSent = false
                 viewModel.verificationCode = ""
                 viewModel.errorMessage = nil
-            } label: {
-                Text("Use a different number")
-                    .font(.inter(13, weight: .medium))
-                    .foregroundColor(Constants.Colors.textSecondary)
             }
         }
     }
@@ -146,11 +97,7 @@ struct PhoneAuthView: View {
     @ViewBuilder
     private var errorSection: some View {
         if let errorMessage = viewModel.errorMessage {
-            Text(errorMessage)
-                .font(.inter(13, weight: .regular))
-                .foregroundColor(.red)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
+            Banner(style: .error, text: errorMessage)
         }
     }
 }

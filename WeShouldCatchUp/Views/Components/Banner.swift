@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Inline status banner — the one way to show errors, confirmations, and info
-/// lines. Replaces the scattered `.foregroundColor(.red)` error texts.
+/// lines. Replaces the scattered raw-destructive error texts.
 struct Banner: View {
     enum Style {
         case info, success, error

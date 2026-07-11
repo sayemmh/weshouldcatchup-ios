@@ -45,10 +45,10 @@ WeShouldCatchUp/
 ## How It Works
 
 1. **Send a catch-up link** to a friend via text, DM, wherever
-2. **Tap "I'm Free"** when you have a spare moment (walking the dog, doing dishes, in the car)
-3. **The app pings your queue** one person at a time, starting with whoever you haven't talked to in the longest time
-4. **If someone responds**, you're connected for a voice call right in the app
-5. **If nobody's around**, you stay live for 10 minutes in case someone pops in
+2. **Flip on "I'm around"** while you walk, drive, or do the dishes — it's an on/off presence toggle with no timer. Close the app; it stays on until you tap Stop (availability is a server-side flag, so switching apps or locking the phone never turns it off)
+3. **The server keeps scanning your queue** — friends who are *also* around are always tried first (mutual-live); others get at most a couple of gentle pings with a long cooldown. Gentle mode ("only if a friend's already around") never pings anyone who isn't
+4. **If someone responds**, you're connected for a voice call right in the app — and afterwards you're back to "around" for the next friend
+5. **Forgot it was on?** After ~12 hours of no activity you get a soft "still around?" check-in; ignore it long enough and availability quietly pauses
 
 ---
 
@@ -145,7 +145,9 @@ gcloud builds submit --tag gcr.io/YOUR_PROJECT_ID/we-should-catch-up-backend
 gcloud run deploy we-should-catch-up-backend \
   --image gcr.io/YOUR_PROJECT_ID/we-should-catch-up-backend \
   --platform managed \
-  --region us-central1 \
+  --region us-east1 \
+  --min-instances 1 \
+  --max-instances 1 \
   --allow-unauthenticated \
   --set-env-vars "AGORA_APP_ID=xxx,AGORA_APP_CERTIFICATE=xxx,FIREBASE_PROJECT_ID=xxx"
 ```
@@ -154,16 +156,29 @@ gcloud run deploy we-should-catch-up-backend \
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/go-live` | Set status to live, start rotation |
-| POST | `/cancel-live` | Cancel live status |
+| POST | `/go-live` | Turn "I'm around" ON (`{interruptionMode: "normal"\|"gentle"}`); no expiry, starts rotation |
+| POST | `/cancel-live` | Turn availability off |
+| GET | `/me` | Self status (live state restore); touches activity anchor while around |
+| GET | `/presence-hint` | Aggregate "N friends were around this week" (no individual status leak) |
 | POST | `/accept-ping` | Accept a catch-up ping, get Agora tokens |
-| POST | `/end-call` | End a call, update stats |
+| POST | `/join-call` | Around-user joins after their ping is accepted |
+| POST | `/end-call` | End a call; participants who were around resume around |
 | POST | `/create-catchup` | Create invite link |
-| POST | `/accept-catchup` | Accept an invite |
+| GET | `/invite-info/:id` | Resolve inviter name for an invite link |
+| POST | `/accept-catchup` | Accept an invite (block-checked) |
 | POST | `/remove-catchup` | Remove from queue |
-| GET | `/my-queue` | Get catch-up queue |
+| GET | `/my-queue` | Unified home list (active + caught-up + re-catch states) |
+| POST | `/reorder-queue` | Save custom queue order |
+| GET | `/caught-up` | Caught Up list (legacy; folded into /my-queue) |
+| POST | `/request-recatch` / `/accept-recatch` / `/decline-recatch` | Catch-up-again handshake |
 | GET | `/call-history` | Get past calls |
+| POST | `/update-profile` / `/update-fcm-token` / `/delete-account` | Profile lifecycle |
+| POST | `/report-user` | Report + mutual block |
 | GET | `/health` | Health check |
+
+The backend runs a self-healing sweeper (60s): reconstructs rotation loops after
+restarts/redeploys and drives the "still around?" soft check-in. Deploy with
+`--min-instances=1 --max-instances=1` — rotation state is in-memory by design.
 
 All endpoints except `/health` require a Firebase Auth token in the `Authorization: Bearer <token>` header.
 
@@ -219,14 +234,14 @@ shared `PressableButtonStyle` and `Haptics` helper used app-wide.
 | Section spacing | 32pt |
 | Corner radius | 12pt (cards), 8pt (small), 28pt (pill buttons) |
 | Button height | 56pt |
-| "I'm Free" button | 160pt circle |
+| "I'm around" button | 140pt circle |
 
 ## Key Design Decisions
 
 - **Sequential pinging, not broadcast**: When you go live, the app pings one person at a time (60s timeout each), starting with whoever you haven't talked to in the longest time. No group blasts.
 - **Voice only**: No video, no text, no feed. Voice fits the use case — you're catching up while doing something else.
 - **Zero-pressure notifications**: If you get pinged and you're busy, just ignore it. It quietly moves on to the next person. No missed call guilt.
-- **10-minute live window**: After the queue is exhausted, you stay "live" for 10 minutes in case someone from your queue opens the app.
+- **Presence, not sessions**: "I'm around" is an on/off server-side flag with no expiry — it survives app switches, locked phones, and force-quits, and only Stop (or an ignored 12h soft check-in) turns it off. The rotation loop re-scans the queue continuously, so friends who come around mid-walk still connect.
 
 ## Out of Scope (v1)
 

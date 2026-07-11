@@ -15,7 +15,7 @@ struct PrimaryButton: View {
         Button(action: action) {
             HStack(spacing: Space.sm) {
                 if isLoading {
-                    ProgressView().tint(Constants.Colors.onAccent)
+                    ProgressView().tint(Palette.onAccent)
                 } else {
                     if let systemImage {
                         Image(systemName: systemImage).font(.system(size: 15, weight: .semibold))
@@ -23,10 +23,10 @@ struct PrimaryButton: View {
                     Text(title).font(Typography.button)
                 }
             }
-            .foregroundColor(Constants.Colors.onAccent)
+            .foregroundColor(Palette.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, Space.lg)
-            .background(Constants.Colors.accent.opacity(isEnabled && !isLoading ? 1.0 : 0.4))
+            .background(Palette.accent.opacity(isEnabled && !isLoading ? 1.0 : 0.4))
             .clipShape(RoundedRectangle(cornerRadius: Radius.pill, style: .continuous))
         }
         .buttonStyle(.pressableHaptic)
@@ -51,10 +51,10 @@ struct SecondaryButton: View {
                 }
                 Text(title).font(Typography.button)
             }
-            .foregroundColor(Constants.Colors.accent)
+            .foregroundColor(Palette.accent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, Space.lg)
-            .background(Constants.Colors.accentSoft)
+            .background(Palette.accentSoft)
             .clipShape(RoundedRectangle(cornerRadius: Radius.pill, style: .continuous))
         }
         .buttonStyle(.pressable)
@@ -67,13 +67,13 @@ struct SecondaryButton: View {
 
 struct TextButton: View {
     let title: String
-    var color: Color = Constants.Colors.textSecondary
+    var color: Color = Palette.inkSecondary
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.inter(15, weight: .medium))
+                .font(Typography.callout)
                 .foregroundColor(color)
         }
         .buttonStyle(.pressable)
@@ -89,5 +89,5 @@ struct TextButton: View {
         TextButton(title: "Not now") {}
     }
     .padding()
-    .background(Constants.Colors.canvas)
+    .background(Palette.canvas)
 }

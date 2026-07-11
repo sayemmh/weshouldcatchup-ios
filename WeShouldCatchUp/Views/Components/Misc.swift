@@ -11,7 +11,7 @@ struct SectionHeader: View {
             Text(title.uppercased())
                 .font(Typography.overline)
                 .tracking(1.2)
-                .foregroundColor(Constants.Colors.textTertiary)
+                .foregroundColor(Palette.inkTertiary)
             if badge > 0 {
                 Badge(count: badge)
             }
@@ -30,11 +30,11 @@ struct Badge: View {
 
     var body: some View {
         Text("\(count)")
-            .font(.inter(11, weight: .semiBold))
-            .foregroundColor(Constants.Colors.onAccent)
+            .font(Typography.overline)
+            .foregroundColor(Palette.onAccent)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Constants.Colors.accent)
+            .background(Palette.accent)
             .clipShape(Capsule())
     }
 }
@@ -54,27 +54,27 @@ struct EmptyStateView: View {
         VStack(spacing: Space.md) {
             Image(systemName: icon)
                 .font(.system(size: 40, weight: .light))
-                .foregroundColor(Constants.Colors.textTertiary)
+                .foregroundColor(Palette.inkTertiary)
                 .scaleEffect(appeared ? 1 : 0.8)
                 .opacity(appeared ? 1 : 0)
 
             Text(title)
                 .font(Typography.headline)
-                .foregroundColor(Constants.Colors.textPrimary)
+                .foregroundColor(Palette.ink)
 
             Text(subtitle)
                 .font(Typography.body)
-                .foregroundColor(Constants.Colors.textSecondary)
+                .foregroundColor(Palette.inkSecondary)
                 .multilineTextAlignment(.center)
 
             if let actionTitle, let action {
                 Button(action: action) {
                     Text(actionTitle)
                         .font(Typography.callout)
-                        .foregroundColor(Constants.Colors.onAccent)
+                        .foregroundColor(Palette.onAccent)
                         .padding(.horizontal, Space.xxl)
                         .padding(.vertical, Space.md)
-                        .background(Constants.Colors.accent)
+                        .background(Palette.accent)
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.pressableHaptic)
@@ -101,7 +101,7 @@ struct SkeletonRow: View {
             Spacer()
         }
         .padding(Space.lg)
-        .background(Constants.Colors.surface)
+        .background(Palette.surface)
         .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
         .onAppear {
             withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
@@ -111,6 +111,6 @@ struct SkeletonRow: View {
     }
 
     private var shimmerColor: Color {
-        Constants.Colors.textTertiary.opacity(shimmer ? 0.10 : 0.20)
+        Palette.inkTertiary.opacity(shimmer ? 0.10 : 0.20)
     }
 }

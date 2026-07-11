@@ -27,7 +27,7 @@ struct VoiceCallView: View {
     var body: some View {
         ZStack {
             // MARK: - Dark Background
-            Color.black
+            Palette.callBackground
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
@@ -35,12 +35,12 @@ struct VoiceCallView: View {
                     ScrollView {
                         Text(viewModel.debugLog)
                             .font(.system(size: 9, design: .monospaced))
-                            .foregroundColor(.green)
+                            .foregroundColor(Palette.success)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(8)
                     }
                     .frame(maxHeight: 200)
-                    .background(Color.black.opacity(0.8))
+                    .background(Palette.callBackground.opacity(0.8))
                 }
 
                 Spacer()
@@ -61,9 +61,18 @@ struct VoiceCallView: View {
             .padding(.bottom, 48)
         }
         .statusBarHidden(false)
+        // Kept: the screen is permanently dark (callBackground), and this is what
+        // renders the status bar and any system chrome (alerts, spinners) in
+        // light-on-dark. Removing it would show dark status-bar text on the dark
+        // call background in light mode.
         .preferredColorScheme(.dark)
         .task {
             viewModel.startCall()
+        }
+        .onChange(of: viewModel.connectionPhase) { phase in
+            if phase == .connected {
+                Haptics.success()
+            }
         }
         .onChange(of: viewModel.callEnded) { ended in
             guard ended, !isEnding else { return }
@@ -79,47 +88,49 @@ struct VoiceCallView: View {
         switch viewModel.connectionPhase {
         case .idle, .connecting:
             HStack(spacing: 8) {
-                ProgressView().tint(.white.opacity(0.7))
+                ProgressView().tint(Palette.onCall.opacity(0.7))
                 Text("Connecting...")
             }
-            .font(.inter(15, weight: .regular))
-            .foregroundColor(.white.opacity(0.7))
+            .font(Typography.body)
+            .foregroundColor(Palette.onCall.opacity(0.7))
 
         case .waitingForRemote:
             Text("Waiting for \(viewModel.otherUserName) to join...")
-                .font(.inter(15, weight: .regular))
-                .foregroundColor(.white.opacity(0.7))
+                .font(Typography.body)
+                .foregroundColor(Palette.onCall.opacity(0.7))
 
         case .connected:
+            // System font kept: Typography has no monospaced-digit numeric
+            // token, and the ticking duration must not jitter.
             Text(formattedDuration)
                 .font(.title2.monospacedDigit())
-                .foregroundColor(.white.opacity(0.7))
+                .foregroundColor(Palette.onCall.opacity(0.7))
 
         case .micDenied:
             VStack(spacing: 8) {
                 Text("Microphone access is off")
-                    .font(.inter(15, weight: .semiBold))
-                    .foregroundColor(.white)
+                    .font(Typography.callout)
+                    .foregroundColor(Palette.onCall)
                 Text("Enable it in Settings to make calls.")
-                    .font(.inter(13, weight: .regular))
-                    .foregroundColor(.white.opacity(0.7))
+                    .font(Typography.footnote)
+                    .foregroundColor(Palette.onCall.opacity(0.7))
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }
                 }
-                .font(.inter(14, weight: .semiBold))
-                .foregroundColor(Constants.Colors.primaryLight)
+                .font(Typography.callout)
+                .foregroundColor(Palette.accentSoft)
             }
 
         case .failed(let reason):
             VStack(spacing: 6) {
                 Text("Couldn't connect")
-                    .font(.inter(15, weight: .semiBold))
-                    .foregroundColor(.white)
+                    .font(Typography.callout)
+                    .foregroundColor(Palette.onCall)
                 Text(reason)
-                    .font(.inter(13, weight: .regular))
-                    .foregroundColor(.white.opacity(0.7))
+                    .font(Typography.footnote)
+                    .foregroundColor(Palette.onCall.opacity(0.7))
                     .multilineTextAlignment(.center)
             }
         }
@@ -129,15 +140,17 @@ struct VoiceCallView: View {
 
     private var callerInfoSection: some View {
         VStack(spacing: 16) {
-            // Avatar — long-press toggles the on-screen debug log
+            // Avatar — long-press toggles the on-screen debug log.
+            // AvatarView is designed for light surfaces; on the dark
+            // callBackground its soft accent tint and espresso initials would
+            // vanish, so back it with a light accentSoft circle to keep the
+            // familiar avatar treatment legible.
             ZStack {
                 Circle()
-                    .fill(Constants.Colors.primary.opacity(0.25))
+                    .fill(Palette.accentSoft)
                     .frame(width: 90, height: 90)
 
-                Text(String(viewModel.otherUserName.prefix(1)).uppercased())
-                    .font(.fraunces(34, weight: .bold))
-                    .foregroundColor(Constants.Colors.primary)
+                AvatarView(name: viewModel.otherUserName, size: 90, muted: false)
             }
             .onLongPressGesture(minimumDuration: 1.0) {
                 showDebugLog.toggle()
@@ -145,8 +158,8 @@ struct VoiceCallView: View {
 
             // Name
             Text(viewModel.otherUserName)
-                .font(.fraunces(28, weight: .semiBold))
-                .foregroundColor(.white)
+                .font(Typography.display)
+                .foregroundColor(Palette.onCall)
 
             connectionStatus
         }
@@ -161,12 +174,12 @@ struct VoiceCallView: View {
             onCallEnded?(viewModel.otherUserName, 0)
         } label: {
             Text("Close")
-                .font(.inter(16, weight: .semiBold))
-                .foregroundColor(.white)
+                .font(Typography.button)
+                .foregroundColor(Palette.onCall)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
-                .background(Color.white.opacity(0.15))
-                .cornerRadius(28)
+                .background(Palette.onCall.opacity(0.15))
+                .clipShape(RoundedRectangle(cornerRadius: Radius.pill, style: .continuous))
         }
     }
 
@@ -207,17 +220,17 @@ struct VoiceCallView: View {
             VStack(spacing: 8) {
                 ZStack {
                     Circle()
-                        .fill(isActive ? Color.white.opacity(0.25) : Color.white.opacity(0.1))
+                        .fill(isActive ? Palette.onCall.opacity(0.25) : Palette.onCall.opacity(0.1))
                         .frame(width: 60, height: 60)
 
                     Image(systemName: icon)
                         .font(.system(size: 22, weight: .regular))
-                        .foregroundColor(.white)
+                        .foregroundColor(Palette.onCall)
                 }
 
                 Text(label)
-                    .font(.inter(11, weight: .regular))
-                    .foregroundColor(.white.opacity(0.6))
+                    .font(Typography.caption)
+                    .foregroundColor(Palette.onCall.opacity(0.6))
             }
         }
     }
@@ -226,6 +239,7 @@ struct VoiceCallView: View {
 
     private var endCallButton: some View {
         Button {
+            Haptics.medium()
             Task {
                 isEnding = true
                 viewModel.endCall()
@@ -236,22 +250,22 @@ struct VoiceCallView: View {
             VStack(spacing: 8) {
                 ZStack {
                     Circle()
-                        .fill(Color.red)
+                        .fill(Palette.destructive)
                         .frame(width: 68, height: 68)
 
                     if isEnding {
                         ProgressView()
-                            .tint(.white)
+                            .tint(Palette.onCall)
                     } else {
                         Image(systemName: "phone.down.fill")
                             .font(.system(size: 22, weight: .regular))
-                            .foregroundColor(.white)
+                            .foregroundColor(Palette.onCall)
                     }
                 }
 
                 Text("End")
-                    .font(.inter(11, weight: .regular))
-                    .foregroundColor(.white.opacity(0.6))
+                    .font(Typography.caption)
+                    .foregroundColor(Palette.onCall.opacity(0.6))
             }
         }
         .disabled(isEnding)

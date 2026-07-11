@@ -24,6 +24,7 @@ enum Palette {
     // Surfaces
     static let canvas = Color(hex: 0xFBF8F4)          // warm canvas — screen background
     static let surface = Color.white                   // cards, fields, sheets
+    static let surfaceMuted = Color(hex: 0xF3ECE3)    // oat milk — quiet chips/wells
     static let hairline = Color(hex: 0xECE4D9)        // borders, dividers
 
     // Ink (text)

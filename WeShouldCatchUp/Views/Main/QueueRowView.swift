@@ -24,7 +24,7 @@ struct QueueRowView: View {
                 HStack(spacing: Space.sm) {
                     Text(item.otherUser.name)
                         .font(Typography.headline)
-                        .foregroundColor(item.isPending ? Constants.Colors.textSecondary : Constants.Colors.textPrimary)
+                        .foregroundColor(item.isPending ? Palette.inkSecondary : Palette.ink)
 
                     if item.isPending {
                         Pill(text: "Pending")
@@ -39,11 +39,11 @@ struct QueueRowView: View {
         }
         .padding(.vertical, Space.md)
         .padding(.horizontal, Space.lg)
-        .background(Constants.Colors.surface)
+        .background(Palette.surface)
         .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                .stroke(item.recatch == .incoming ? Constants.Colors.accent.opacity(0.35) : Constants.Colors.hairline,
+                .stroke(item.recatch == .incoming ? Palette.accent.opacity(0.35) : Palette.hairline,
                         lineWidth: 1)
         )
         .cardElevation()
@@ -73,22 +73,22 @@ struct QueueRowView: View {
         if item.isPending {
             Text("Waiting for them to accept")
                 .font(Typography.caption)
-                .foregroundColor(Constants.Colors.textTertiary)
+                .foregroundColor(Palette.inkTertiary)
         } else if item.recatch == .incoming {
             Text("Wants to catch up again")
                 .font(Typography.caption)
-                .foregroundColor(Constants.Colors.accent)
+                .foregroundColor(Palette.accent)
         } else if isCaughtUp {
             Text("Caught up \(timeSinceLastCall)")
                 .font(Typography.caption)
-                .foregroundColor(Constants.Colors.textTertiary)
+                .foregroundColor(Palette.inkTertiary)
         } else {
             HStack(spacing: Space.md) {
                 Label(timeSinceLastCall, systemImage: "clock")
                 Label(callCountLabel, systemImage: "phone")
             }
             .font(Typography.caption)
-            .foregroundColor(Constants.Colors.textSecondary)
+            .foregroundColor(Palette.inkSecondary)
         }
     }
 
@@ -102,28 +102,28 @@ struct QueueRowView: View {
                 iconButton("xmark", action: onDeclineRecatch)
                 Button(action: onAcceptRecatch) {
                     Text("Accept")
-                        .font(.inter(13, weight: .semiBold))
-                        .foregroundColor(Constants.Colors.onAccent)
+                        .font(Typography.callout)
+                        .foregroundColor(Palette.onAccent)
                         .padding(.horizontal, Space.md).padding(.vertical, 9)
-                        .background(Constants.Colors.accent)
+                        .background(Palette.accent)
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.pressableHaptic)
             }
         case (true, .requestedByMe):
             Text("Requested")
-                .font(.inter(13, weight: .medium))
-                .foregroundColor(Constants.Colors.textTertiary)
+                .font(Typography.callout)
+                .foregroundColor(Palette.inkTertiary)
                 .padding(.horizontal, Space.md).padding(.vertical, 9)
-                .background(Constants.Colors.backgroundDark)
+                .background(Palette.surfaceMuted)
                 .clipShape(Capsule())
         case (true, _):
             Button(action: onRequestRecatch) {
                 Text("Catch up again")
-                    .font(.inter(13, weight: .semiBold))
-                    .foregroundColor(Constants.Colors.accent)
+                    .font(Typography.callout)
+                    .foregroundColor(Palette.accent)
                     .padding(.horizontal, Space.md).padding(.vertical, 9)
-                    .background(Constants.Colors.accentSoft)
+                    .background(Palette.accentSoft)
                     .clipShape(Capsule())
             }
             .buttonStyle(.pressableHaptic)
@@ -139,9 +139,9 @@ struct QueueRowView: View {
         Button(action: action) {
             Image(systemName: system)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(Constants.Colors.textTertiary)
+                .foregroundColor(Palette.inkTertiary)
                 .frame(width: 36, height: 36)
-                .background(Constants.Colors.canvas)
+                .background(Palette.canvas)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
         }
         .buttonStyle(.pressable)
@@ -178,11 +178,11 @@ struct Pill: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.inter(10, weight: .semiBold))
-            .foregroundColor(Constants.Colors.accent)
+            .font(Typography.overline)
+            .foregroundColor(Palette.accent)
             .padding(.horizontal, Space.sm)
             .padding(.vertical, 3)
-            .background(Constants.Colors.accentSoft)
+            .background(Palette.accentSoft)
             .clipShape(Capsule())
     }
 }

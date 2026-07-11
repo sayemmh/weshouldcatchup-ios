@@ -28,7 +28,7 @@ enum Constants {
         static let primaryDark = Palette.accentPressed
         static let primaryLight = Palette.accentSoft
         static let background = Palette.canvas
-        static let backgroundDark = Color(hex: 0xF3ECE3)   // oat milk (unused tone)
+        static let backgroundDark = Palette.surfaceMuted
         static let cardBackground = Palette.surface
         static let textPrimary = Palette.ink
         static let textSecondary = Palette.inkSecondary

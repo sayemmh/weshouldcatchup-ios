@@ -41,16 +41,22 @@ struct DisplayNameView: View {
     /// Called when the user completes the display name step.
     var onComplete: () -> Void
 
+    @FocusState private var nameFieldFocused: Bool
+
     var body: some View {
         ZStack {
-            Constants.Colors.background
+            Palette.canvas
                 .ignoresSafeArea()
 
-            VStack(spacing: 32) {
+            VStack(spacing: Space.xxxl) {
                 Spacer()
 
                 // MARK: - Headline
-                headerSection
+                SheetHeader(
+                    icon: "person",
+                    title: "What should we call you?",
+                    subtitle: "Just your first name is fine"
+                )
 
                 // MARK: - Name Input
                 nameInputSection
@@ -64,45 +70,21 @@ struct DisplayNameView: View {
                 // MARK: - Submit Button
                 submitButton
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 32)
-        }
-    }
-
-    // MARK: - Header
-
-    private var headerSection: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "person")
-                .font(.system(size: 48, weight: .light))
-                .foregroundColor(Constants.Colors.primary)
-
-            Text("What should we call you?")
-                .font(.fraunces(28, weight: .semiBold))
-                .foregroundColor(Constants.Colors.textPrimary)
-
-            Text("Just your first name is fine")
-                .font(.inter(15, weight: .regular))
-                .foregroundColor(Constants.Colors.textSecondary)
+            .padding(.horizontal, Space.xxl)
+            .padding(.vertical, Space.xxxl)
         }
     }
 
     // MARK: - Name Input
 
     private var nameInputSection: some View {
-        TextField("", text: $viewModel.displayName, prompt: Text("Your first name").foregroundColor(Constants.Colors.textTertiary))
-            .font(.fraunces(22, weight: .medium))
-            .foregroundColor(Constants.Colors.textPrimary)
+        TextField("", text: $viewModel.displayName, prompt: Text("Your first name").foregroundColor(Palette.inkTertiary))
+            .font(Typography.titleSmall)
             .multilineTextAlignment(.center)
-            .padding()
-            .background(Color.white)
-            .cornerRadius(12)
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Constants.Colors.border, lineWidth: 1)
-            )
             .textInputAutocapitalization(.words)
             .autocorrectionDisabled(true)
+            .focused($nameFieldFocused)
+            .appTextField(focused: nameFieldFocused)
     }
 
     // MARK: - Error
@@ -110,38 +92,24 @@ struct DisplayNameView: View {
     @ViewBuilder
     private var errorSection: some View {
         if let errorMessage = viewModel.errorMessage {
-            Text(errorMessage)
-                .font(.inter(13, weight: .regular))
-                .foregroundColor(.red)
-                .multilineTextAlignment(.center)
+            Banner(style: .error, text: errorMessage)
         }
     }
 
     // MARK: - Submit Button
 
     private var submitButton: some View {
-        Button {
+        PrimaryButton(
+            title: "Let's go",
+            isLoading: viewModel.isSaving,
+            isEnabled: viewModel.canSubmit
+        ) {
             Task {
                 await viewModel.save {
                     onComplete()
                 }
             }
-        } label: {
-            HStack(spacing: 8) {
-                if viewModel.isSaving {
-                    ProgressView()
-                        .tint(.white)
-                }
-                Text(viewModel.isSaving ? "Saving..." : "Let's go")
-                    .font(.inter(15, weight: .semiBold))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(Constants.Colors.primary.opacity(viewModel.canSubmit ? 1.0 : 0.4))
-            .foregroundColor(.white)
-            .cornerRadius(28)
         }
-        .disabled(!viewModel.canSubmit)
     }
 }
 

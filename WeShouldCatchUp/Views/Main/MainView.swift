@@ -108,6 +108,9 @@ struct MainView: View {
             .onReceive(NotificationCenter.default.publisher(for: .recatchAccepted)) { _ in
                 Task { await viewModel.fetchQueue() }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .showInvitePrompt)) { _ in
+                showInviteView = true
+            }
         }
     }
 

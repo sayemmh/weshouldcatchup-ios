@@ -33,7 +33,7 @@ struct AcceptInviteView: View {
 
     var body: some View {
         ZStack {
-            Constants.Colors.background
+            Palette.canvas
                 .ignoresSafeArea()
 
             if showSuccess {
@@ -52,34 +52,21 @@ struct AcceptInviteView: View {
     // MARK: - Invite Content
 
     private var inviteContent: some View {
-        VStack(spacing: 32) {
+        VStack(spacing: Space.xxxl) {
             Spacer()
 
-            // MARK: - Illustration
-            Image(systemName: "person.badge.plus")
-                .font(.system(size: 44, weight: .light))
-                .foregroundColor(Constants.Colors.primary)
-
-            // MARK: - Headline
-            VStack(spacing: 12) {
-                Text("\(displayInviterName) wants to catch up with you")
-                    .font(.fraunces(22, weight: .medium))
-                    .foregroundColor(Constants.Colors.textPrimary)
-                    .multilineTextAlignment(.center)
-
-                Text("whenever you're both free")
-                    .font(.inter(15, weight: .regular))
-                    .foregroundColor(Constants.Colors.textSecondary)
-            }
+            // MARK: - Header
+            SheetHeader(
+                icon: "person.badge.plus",
+                title: "\(displayInviterName) wants to catch up with you",
+                subtitle: "whenever you're both free"
+            )
 
             Spacer()
 
             // MARK: - Error
             if let errorMessage = errorMessage {
-                Text(errorMessage)
-                    .font(.inter(13, weight: .regular))
-                    .foregroundColor(.red)
-                    .multilineTextAlignment(.center)
+                Banner(style: .error, text: errorMessage)
             }
 
             // MARK: - Action Buttons
@@ -89,38 +76,39 @@ struct AcceptInviteView: View {
                 }
                 TextButton(title: "Nah") { onDeclined() }
             }
-            .padding(.bottom, 32)
+            .padding(.bottom, Space.xxxl)
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Space.xxl)
     }
 
     // MARK: - Success Content
 
     private var successContent: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: Space.xxl) {
             Spacer()
 
             ZStack {
-                Circle().fill(Constants.Colors.accent.opacity(0.10)).frame(width: 88, height: 88)
+                Circle().fill(Palette.accent.opacity(0.10)).frame(width: 88, height: 88)
                 Image(systemName: "checkmark")
                     .font(.system(size: 40, weight: .medium))
-                    .foregroundColor(Constants.Colors.accent)
+                    .foregroundColor(Palette.accent)
             }
             .scaleEffect(successAppeared ? 1 : 0.6)
             .opacity(successAppeared ? 1 : 0)
 
-            Text("Added to your queue!")
-                .font(.fraunces(22, weight: .medium))
-                .foregroundColor(Constants.Colors.textPrimary)
+            Text("You're in each other's queues")
+                .font(Typography.titleSmall)
+                .foregroundColor(Palette.ink)
+                .multilineTextAlignment(.center)
 
-            Text("Next time either of you taps \"I'm Free,\" we'll connect you.")
-                .font(.inter(15, weight: .regular))
-                .foregroundColor(Constants.Colors.textSecondary)
+            Text("Next time you're both around, your phones will find each other.")
+                .font(Typography.body)
+                .foregroundColor(Palette.inkSecondary)
                 .multilineTextAlignment(.center)
 
             Spacer()
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Space.xxl)
         .onAppear {
             Haptics.success()
             withAnimation(Motion.spring) { successAppeared = true }

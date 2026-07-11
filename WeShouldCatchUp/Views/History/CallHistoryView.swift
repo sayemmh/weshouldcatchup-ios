@@ -15,7 +15,7 @@ struct CallHistoryView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Constants.Colors.background
+                Palette.canvas
                     .ignoresSafeArea()
 
                 Group {
@@ -32,11 +32,9 @@ struct CallHistoryView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Close") {
+                    TextButton(title: "Close") {
                         dismiss()
                     }
-                    .font(.inter(15, weight: .medium))
-                    .foregroundColor(Constants.Colors.textSecondary)
                 }
             }
             .task {
@@ -48,95 +46,81 @@ struct CallHistoryView: View {
     // MARK: - Loading View
 
     private var loadingView: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Space.md) {
             ProgressView()
             Text("Loading...")
-                .font(.inter(13, weight: .regular))
-                .foregroundColor(Constants.Colors.textSecondary)
+                .font(Typography.footnote)
+                .foregroundColor(Palette.inkSecondary)
         }
     }
 
     // MARK: - Empty State
 
     private var emptyStateView: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: Space.md) {
             Image(systemName: "phone")
                 .font(.system(size: 40, weight: .light))
-                .foregroundColor(Constants.Colors.textTertiary)
+                .foregroundColor(Palette.inkTertiary)
 
             Text("No calls yet")
-                .font(.fraunces(20, weight: .medium))
-                .foregroundColor(Constants.Colors.textPrimary)
+                .font(Typography.titleSmall)
+                .foregroundColor(Palette.ink)
 
             Text("Tap I'm Free to get started.")
-                .font(.inter(15, weight: .regular))
-                .foregroundColor(Constants.Colors.textSecondary)
+                .font(Typography.body)
+                .foregroundColor(Palette.inkSecondary)
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Space.xxl)
     }
 
     // MARK: - Call List
 
     private var callListView: some View {
         ScrollView {
-            LazyVStack(spacing: 8) {
+            LazyVStack(spacing: Space.sm) {
                 ForEach(calls) { call in
                     callRow(call)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
+            .padding(.horizontal, Space.lg)
+            .padding(.top, Space.md)
         }
     }
 
     // MARK: - Call Row
 
     private func callRow(_ call: CallHistoryItem) -> some View {
-        HStack(spacing: 14) {
-            // Avatar
-            ZStack {
-                Circle()
-                    .fill(Constants.Colors.primary.opacity(0.10))
-                    .frame(width: 42, height: 42)
+        Card {
+            HStack(spacing: Space.md) {
+                // Avatar
+                AvatarView(name: call.otherUser.name, size: 42)
 
-                Text(String(call.otherUser.name.prefix(1)).uppercased())
-                    .font(.fraunces(16, weight: .semiBold))
-                    .foregroundColor(Constants.Colors.primary)
-            }
+                // Details
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(call.otherUser.name)
+                        .font(Typography.headline)
+                        .foregroundColor(Palette.ink)
 
-            // Details
-            VStack(alignment: .leading, spacing: 4) {
-                Text(call.otherUser.name)
-                    .font(.fraunces(16, weight: .medium))
-                    .foregroundColor(Constants.Colors.textPrimary)
+                    HStack(spacing: Space.sm) {
+                        Text(formattedDate(call.startedAt))
+                            .font(Typography.caption)
+                            .foregroundColor(Palette.inkSecondary)
 
-                HStack(spacing: 8) {
-                    Text(formattedDate(call.startedAt))
-                        .font(.inter(12, weight: .regular))
-                        .foregroundColor(Constants.Colors.textSecondary)
-
-                    if let duration = call.duration {
-                        Text(formattedCallDuration(duration))
-                            .font(.inter(12, weight: .regular))
-                            .foregroundColor(Constants.Colors.textSecondary)
+                        if let duration = call.duration {
+                            Text(formattedCallDuration(duration))
+                                .font(Typography.caption)
+                                .foregroundColor(Palette.inkSecondary)
+                        }
                     }
                 }
+
+                Spacer()
+
+                Image(systemName: "phone")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundColor(Palette.inkTertiary)
             }
-
-            Spacer()
-
-            Image(systemName: "phone")
-                .font(.system(size: 12, weight: .regular))
-                .foregroundColor(Constants.Colors.textTertiary)
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
-        .background(Color.white)
-        .cornerRadius(12)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Constants.Colors.border, lineWidth: 1)
-        )
     }
 
     // MARK: - Formatting Helpers

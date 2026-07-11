@@ -12,35 +12,28 @@ struct InviteView: View {
     @State private var errorMessage: String?
     @State private var showShareSheet: Bool = false
     @State private var wasShared: Bool = false
+    @FocusState private var nameFieldFocused: Bool
 
     private let api = APIService.shared
 
     var body: some View {
         NavigationStack {
             ZStack {
-                Constants.Colors.background
+                Palette.canvas
                     .ignoresSafeArea()
 
-                VStack(spacing: 32) {
+                VStack(spacing: Space.xxxl) {
                     Spacer()
 
-                    Image(systemName: "paperplane")
-                        .font(.system(size: 44, weight: .light))
-                        .foregroundColor(Constants.Colors.primary)
+                    SheetHeader(
+                        icon: "paperplane",
+                        title: "Who do you keep meaning to call?",
+                        subtitle: "They'll get a personal invite — when you're both around, we connect you."
+                    )
 
-                    textSection
-
-                    TextField("", text: $friendName, prompt: Text("Their first name").foregroundColor(Constants.Colors.textTertiary))
-                        .font(.fraunces(20, weight: .medium))
-                        .foregroundColor(Constants.Colors.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .padding()
-                        .background(Color.white)
-                        .cornerRadius(12)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(Constants.Colors.border, lineWidth: 1)
-                        )
+                    TextField("", text: $friendName, prompt: Text("Their first name").foregroundColor(Palette.inkTertiary))
+                        .focused($nameFieldFocused)
+                        .appTextField(focused: nameFieldFocused)
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled(true)
 
@@ -49,17 +42,15 @@ struct InviteView: View {
 
                     Spacer()
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, Space.xxl)
             }
             .navigationTitle("Invite")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Close") {
+                    TextButton(title: "Close") {
                         cleanupAndDismiss()
                     }
-                    .font(.inter(15, weight: .medium))
-                    .foregroundColor(Constants.Colors.textSecondary)
                 }
             }
             .sheet(isPresented: $showShareSheet, onDismiss: {
@@ -88,21 +79,6 @@ struct InviteView: View {
         }
     }
 
-    private var textSection: some View {
-        VStack(spacing: 12) {
-            Text("Invite someone to catch up")
-                .font(.fraunces(22, weight: .medium))
-                .foregroundColor(Constants.Colors.textPrimary)
-                .multilineTextAlignment(.center)
-
-            Text("Send them a link. When you both have a free moment, the app connects you.")
-                .font(.inter(15, weight: .regular))
-                .foregroundColor(Constants.Colors.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
     private var inviteButton: some View {
         PrimaryButton(
             title: isCreatingLink ? "Creating link…" : "Share Invite Link",
@@ -117,11 +93,7 @@ struct InviteView: View {
     @ViewBuilder
     private var errorSection: some View {
         if let errorMessage = errorMessage {
-            Text(errorMessage)
-                .font(.inter(13, weight: .regular))
-                .foregroundColor(.red)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
+            Banner(style: .error, text: errorMessage)
         }
     }
 
@@ -150,7 +122,8 @@ struct InviteView: View {
     }
 
     private func shareMessage(link: String) -> String {
-        "Hey, we should catch up! Tap this link and we'll talk whenever we're both free: \(link)"
+        let name = friendName.trimmingCharacters(in: .whitespaces)
+        return "\(name) — I keep saying we should catch up, so I actually did something about it. When we're both free, this connects us for a real call: \(link)"
     }
 }
 

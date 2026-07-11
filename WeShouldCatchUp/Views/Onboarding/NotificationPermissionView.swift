@@ -9,55 +9,33 @@ struct NotificationPermissionView: View {
 
     var body: some View {
         ZStack {
-            Constants.Colors.background
+            Palette.canvas
                 .ignoresSafeArea()
 
-            VStack(spacing: 36) {
+            VStack(spacing: Space.xxxl) {
                 Spacer()
 
-                Image(systemName: "bell")
-                    .font(.system(size: 56, weight: .light))
-                    .foregroundColor(Constants.Colors.primary)
-
-                VStack(spacing: 14) {
-                    Text("Turn on notifications")
-                        .font(.fraunces(28, weight: .semiBold))
-                        .foregroundColor(Constants.Colors.textPrimary)
-
-                    Text("Get notified when a friend is free to catch up. You can change this anytime in Settings.")
-                        .font(.inter(15, weight: .regular))
-                        .foregroundColor(Constants.Colors.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                SheetHeader(
+                    icon: "bell",
+                    title: "Turn on notifications",
+                    subtitle: "Get notified when a friend is free to catch up. You can change this anytime in Settings."
+                )
 
                 Spacer()
 
-                VStack(spacing: 14) {
-                    Button {
+                VStack(spacing: Space.md) {
+                    PrimaryButton(title: "Enable Notifications") {
                         requestNotificationPermission()
-                    } label: {
-                        Text("Enable Notifications")
-                            .font(.inter(15, weight: .semiBold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(Constants.Colors.primary)
-                            .foregroundColor(.white)
-                            .cornerRadius(28)
                     }
 
-                    Button {
+                    TextButton(title: "Not now") {
                         onPermissionGranted()
-                    } label: {
-                        Text("Not now")
-                            .font(.inter(13, weight: .medium))
-                            .foregroundColor(Constants.Colors.textSecondary)
-                            .padding(.vertical, 8)
                     }
+                    .padding(.vertical, Space.sm)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 32)
+            .padding(.horizontal, Space.xxl)
+            .padding(.vertical, Space.xxxl)
         }
     }
 
