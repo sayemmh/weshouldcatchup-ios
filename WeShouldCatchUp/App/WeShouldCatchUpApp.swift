@@ -9,7 +9,7 @@ struct WeShouldCatchUpApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            rootContent
                 .environmentObject(authService)
                 .environmentObject(deepLinkService)
                 .preferredColorScheme(.light)
@@ -18,7 +18,35 @@ struct WeShouldCatchUpApp: App {
                 }
         }
     }
+
+    @ViewBuilder private var rootContent: some View {
+        #if DEBUG
+        if Demo.active { ScreenshotHost() } else { RootView() }
+        #else
+        RootView()
+        #endif
+    }
 }
+
+#if DEBUG
+/// Renders a single screen with seeded data for App Store screenshot capture.
+/// Driven by `-screenshot <scenario>` (see Demo.swift). DEBUG only.
+struct ScreenshotHost: View {
+    var body: some View {
+        switch Demo.scenario {
+        case "welcome1":
+            WelcomeCarouselView(initialPage: 0, onFinished: {})
+        case "welcome3":
+            WelcomeCarouselView(initialPage: 2, onFinished: {})
+        case "ping":
+            IncomingPingView(callerName: "Maya Chen", catchupId: "d1", callId: "c1",
+                             onAccept: {}, onDecline: {})
+        default: // "home", "around"
+            MainView()
+        }
+    }
+}
+#endif
 
 /// Root view that switches between onboarding and main app based on auth state.
 struct RootView: View {

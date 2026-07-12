@@ -7,7 +7,12 @@ import SwiftUI
 struct WelcomeCarouselView: View {
     let onFinished: () -> Void
 
-    @State private var page = 0
+    @State private var page: Int
+
+    init(initialPage: Int = 0, onFinished: @escaping () -> Void) {
+        self.onFinished = onFinished
+        _page = State(initialValue: initialPage)
+    }
 
     private struct Slide {
         let headline: String

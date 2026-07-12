@@ -83,6 +83,16 @@ class LiveViewModel: ObservableObject {
     /// source of truth — this is what makes the state honest after the app was
     /// closed, a call happened, or the soft check-in auto-paused availability.
     func refresh() async {
+        #if DEBUG
+        if Demo.active {
+            if Demo.scenario == "around" {
+                isAround = true
+                aroundSince = Date()
+                currentlyPingingName = "Marcus"
+            }
+            return
+        }
+        #endif
         guard let me = try? await APIService.shared.fetchMe() else { return }
         isAround = (me.status == "live")
         if isAround {

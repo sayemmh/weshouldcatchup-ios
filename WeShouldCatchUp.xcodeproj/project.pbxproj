@@ -30,6 +30,7 @@
 		7553DBDC5744AB63CB6056AC /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CF4ABC2A413676F0990AED0 /* Constants.swift */; };
 		7912221C6D5EDE221E5CE8F1 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = F9E4957D7EA3D022294FFFB2 /* GoogleService-Info.plist */; };
 		7ACAA686B5D7BDA4F2CFBC9C /* IncomingPingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12F55C6AA5503735F971DA41 /* IncomingPingView.swift */; };
+		87E856EB220360CCD0AF0AC4 /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B3B643E4BACE7C8C00F15D /* Demo.swift */; };
 		8941758FF12F05E0F7AD84C7 /* InviteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B25565ACCA5FF612AE9A341 /* InviteView.swift */; };
 		8BDF14E343D18E12F6B84F7F /* SheetHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CF2161E04B2F3B318AA4D9D /* SheetHeader.swift */; };
 		8D1BE946A5A6935C2D1841D8 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 500AF69205D4FF92F8F15495 /* Extensions.swift */; };
@@ -90,6 +91,7 @@
 		5947581024B982AB1BB63CAD /* QueueItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueItem.swift; sourceTree = "<group>"; };
 		5CD1D8BAFD8BF7297F2E623A /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		6487B63AB8A88F20E3A8617D /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
+		65B3B643E4BACE7C8C00F15D /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
 		67749EA33F472ED33C231617 /* Misc.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Misc.swift; sourceTree = "<group>"; };
 		70354D7E0CB5EED321C46008 /* WeShouldCatchUp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WeShouldCatchUp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		754DEE45389A6946E5523FFA /* Banner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Banner.swift; sourceTree = "<group>"; };
@@ -189,6 +191,7 @@
 			isa = PBXGroup;
 			children = (
 				4CF4ABC2A413676F0990AED0 /* Constants.swift */,
+				65B3B643E4BACE7C8C00F15D /* Demo.swift */,
 				500AF69205D4FF92F8F15495 /* Extensions.swift */,
 				CA1FB477B7B7AEF986AB603C /* Motion.swift */,
 				49B6665999760E018DC2FB06 /* Theme.swift */,
@@ -435,6 +438,7 @@
 				20863627CC5DC1E8DE029B23 /* CatchUp.swift in Sources */,
 				7553DBDC5744AB63CB6056AC /* Constants.swift in Sources */,
 				AFE0ACFF143B659739645F95 /* DeepLinkService.swift in Sources */,
+				87E856EB220360CCD0AF0AC4 /* Demo.swift in Sources */,
 				5AFBFE58BCBC92369C6D2321 /* DisplayNameView.swift in Sources */,
 				8D1BE946A5A6935C2D1841D8 /* Extensions.swift in Sources */,
 				7ACAA686B5D7BDA4F2CFBC9C /* IncomingPingView.swift in Sources */,

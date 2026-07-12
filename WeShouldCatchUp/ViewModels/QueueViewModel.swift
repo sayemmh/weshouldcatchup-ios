@@ -26,6 +26,14 @@ class QueueViewModel: ObservableObject {
     // MARK: - Fetch (resilient: keep last-known data on transient failure)
 
     func fetchQueue() async {
+        #if DEBUG
+        if Demo.active {
+            queue = Demo.sampleQueue
+            isLoading = false
+            hasLoadedOnce = true
+            return
+        }
+        #endif
         if !hasLoadedOnce { isLoading = true }
         do {
             queue = try await APIService.shared.fetchQueue()
