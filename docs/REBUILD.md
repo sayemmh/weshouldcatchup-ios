@@ -32,12 +32,13 @@ at a time, and the first one to tap is talking to you.
 | First run (Owner) | Explain, then sign up. The explanation must be much better than today |
 | Login (Owner) | Phone number only |
 | Icon name (Owner) | WSCU |
+| Look (Owner) | Quiet and minimal, in coffee colours: catching up over a cup of coffee. See Design |
 | Platform (Owner) | iOS 18 and later |
 | Test friend (Owner) | One iPhone available, so a server-side friend that answers calls. App Review uses it too |
 | Late taps (*Default*) | Tapping an offer after it closed still connects if that friend is still around and free |
 | Rhythm (*Default*) | 30 days. If the two people chose differently, the longer gap wins |
 | Repeat pings (*Default*) | The same friend can notify you at most once a day unless you are around too |
-| Durations (*Default*) | 30 minutes, 1 hour, 2 hours; the last choice is remembered |
+| Durations (*Default*) | Turn the dial: 15 minutes to 2 hours in 15-minute steps, starting at 1 hour; the last choice is remembered |
 
 ## Matching rules
 
@@ -74,8 +75,11 @@ Times are ISO 8601 in UTC with milliseconds.
 **Me**
 - `GET /me` → `{ user, around, call }`
   - `user`: `{ id, displayName, dailyLimit, quietTimes, timezone, lastDurationMinutes, discoverable }`
-  - `around`: `null | { sessionId, startedAt, endsAt, checkInExpiresAt }`
+  - `around`: `null | { sessionId, startedAt, endsAt, checkInExpiresAt, openOffers }`
+    - `openOffers`: `[{ offerId, user: { id, name }, sentAt, closesAt }]`, oldest first
   - `call`: `null | { callId, state, otherUser: { id, name } }`
+- `GET /me` also returns `incomingOffers`: `[{ offerId, from: { id, name }, sentAt, closesAt, aroundUntil }]`, so opening
+  the app from its icon never loses an offer
 - `POST /settings` any of `{ displayName, dailyLimit (0-20), quietTimes, timezone, discoverable }`
   - `quietTimes`: `[{ startMinute, endMinute, days }]`, minutes after local midnight, days 0 (Sunday) to 6. A range may cross midnight and belongs to the day it starts
 - `POST /device-token { token }`, `POST /device-token/remove`
@@ -85,6 +89,7 @@ Times are ISO 8601 in UTC with milliseconds.
 - `POST /around/start { durationMinutes (15-240) }` → `{ around }`
 - `POST /around/extend { minutes }` → `{ around }`
 - `POST /around/stop` → `{ around: null }`
+- `POST /around/activity-token { token }`: ActivityKit push token for the Lock Screen status
 
 **Friends**
 - `GET /friends` → `{ friends: [{ catchupId, user: { id, name }, isAround, aroundUntil, lastTalkedAt, callCount, rhythmDays, returnsAt }], invites, requests }`
@@ -126,10 +131,38 @@ Invite tokens are random, separate from pair IDs, and personal ones expire after
 | `just_missed` | "You and {name} were both around but missed each other." | Passive | One a week, quiet times |
 | `state_changed` | Silent refresh | Background | |
 
+## Lock Screen status
+
+A Live Activity shows the time left, with Stop and 30 more minutes. The server updates it through
+FCM when the time is extended, the check-in starts, a call starts or ends, and it ends the activity
+when around time is over. Its content state is
+`{ "phase": "around" | "checkIn" | "talking", "endsAt": <unix seconds>, "friendName": string | null }`.
+If a push never arrives, the activity goes stale at the end time and asks the question by itself.
+
+## Design
+
+- The hero is a coffee cup seen from above, inside a 60-mark dial. Turning the dial fills the cup's
+  hour. A full cup means there is time; empty cups mean you have talked.
+- Light screens are for choosing (milk). Dark screens mean something is live: around or talking
+  (espresso). One warm accent, caramel, marks people and time.
+- Type is Inter Tight, large and tight, medium weight. One idea and one main button per screen, at the
+  bottom where a thumb is.
+- No photos of friends, no badges, no red dots, no cards.
+- Colours: milk `FAF6F1`, espresso `22130C`, coffee `43261A`, crema `C98A4F`, caramel `E0A15E`, line
+  `DCCBB9`, muted text on milk `75604F`, muted text on espresso `CDB9A6`.
+- App icon: the cup from above, with a handle that reads as a speech-bubble tail.
+
+## Code layout
+
+- `WSCUCore/`: Swift package with no Apple UI or Firebase. Models, API client, the app's state
+  machine and a pretend server. Tests run on Linux and macOS with `swift test`.
+- `WeShouldCatchUp/`: SwiftUI screens, voice, push and sign-in.
+- `WSCUWidgets/`: Lock Screen status and the Control Center button.
+
 ## Phases
 
 1. Matching, calls and notifications on the server, with simulated-day tests
-2. Design direction chosen from three mockups
+2. Design direction chosen from three mockups (done: quiet, with coffee)
 3. iOS app: explanation and sign-up, home, call, after-call, settings, Lock Screen status and controls
 4. Invites, contacts, reusable link, invite web page
 5. Test friend that answers calls; device tests; accessibility pass
