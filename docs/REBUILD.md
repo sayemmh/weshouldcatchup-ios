@@ -117,7 +117,8 @@ Times are ISO 8601 in UTC with milliseconds.
 - `POST /friends/request { userId }`: one person at a time
 
 `phoneHash` is SHA-256 of the E.164 number. The server stores only a keyed hash of that.
-Invite tokens are random, separate from pair IDs, and personal ones expire after 60 days.
+Invite tokens are random, separate from pair IDs, and personal ones expire after 60 days. A week later
+Firestore deletes them, with the name and scrambled number in them.
 
 ## Notifications
 
@@ -142,7 +143,8 @@ If a push never arrives, the activity goes stale at the end time and asks the qu
 ## Design
 
 - The hero is a coffee cup seen from above, inside a 60-mark dial. Turning the dial fills the cup's
-  hour. A full cup means there is time; empty cups mean you have talked.
+  hour. A full cup means there is time; empty cups mean you have talked, or a seat kept for you on an
+  invite. Two cups always sit at an angle and in different sizes: side by side, they look like eyes.
 - Light screens are for choosing (milk). Dark screens mean something is live: around or talking
   (espresso). One warm accent, caramel, marks people and time.
 - Type is Inter Tight, large and tight, medium weight. One idea and one main button per screen, at the

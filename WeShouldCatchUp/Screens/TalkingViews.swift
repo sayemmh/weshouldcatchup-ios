@@ -172,13 +172,8 @@ struct EndedView: View {
     var body: some View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 20) {
-                    Cup(isFull: false, handle: 140).frame(maxWidth: 158, maxHeight: 158)
-                    Cup(isFull: false, handle: 38).frame(maxWidth: 158, maxHeight: 158)
-                }
-                .aspectRatio(2.1, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
+                TwoCups(isMineFull: false, isTheirsFull: false).frame(maxWidth: 300).frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
 
                 Text(phrases.callTitle(seconds: ended.seconds, name: ended.friend.name))
                     .type(.title).accessibilityAddTraits(.isHeader)

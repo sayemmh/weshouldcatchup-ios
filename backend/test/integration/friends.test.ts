@@ -136,6 +136,16 @@ describe("personal invites", () => {
     await world.run(3 * SECOND);
     expect(world.notifier.to("ben", "offer")).toHaveLength(1);
   });
+
+  test("are deleted a week after they run out, with the name in them", async () => {
+    const world = await createWorld();
+    await world.people("ana");
+    const personal = await invite(world, "ana", { name: "Benny" });
+    const reusable = (await world.as("ana").get("/my-link")).body.token;
+    const stored = async (token: string) => (await world.db.collection("invites").doc(token).get()).data();
+    expect((await stored(personal))?.purgeAt.toMillis()).toBe(START + 67 * DAY);
+    expect(await stored(reusable)).not.toHaveProperty("purgeAt");
+  });
 });
 
 describe("the reusable link", () => {

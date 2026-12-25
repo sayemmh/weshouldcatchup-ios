@@ -218,3 +218,21 @@ struct NoticeBar: View {
 extension AppStore.Call.Stage {
     var isTalking: Bool { if case .talking = self { true } else { false } }
 }
+
+/// Two people at one table. Set at an angle and in different sizes: side by side, they look like eyes.
+struct TwoCups: View {
+    var isMineFull = true
+    var isTheirsFull = true
+
+    var body: some View {
+        GeometryReader { space in
+            let unit = space.size.width / 560
+            Cup(isFull: isTheirsFull, handle: 140)
+                .frame(width: 284 * unit, height: 284 * unit).position(x: 142 * unit, y: 142 * unit)
+            Cup(isFull: isMineFull, handle: 38)
+                .frame(width: 238 * unit, height: 238 * unit).position(x: 440 * unit, y: 236 * unit)
+        }
+        .aspectRatio(560 / 356, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+}

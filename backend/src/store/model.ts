@@ -3,7 +3,7 @@ import { isTimezone, type QuietRange } from "../domain/localTime.js";
 import {
   DEFAULT_AROUND_MINUTES,
   DEFAULT_DAILY_LIMIT,
-  OFFER_RETENTION_MS,
+  INVITE_KEPT_AFTER_EXPIRY_MS, OFFER_RETENTION_MS,
   toMs,
 } from "../domain/timing.js";
 
@@ -320,7 +320,13 @@ export const Offers: Collection<Offer> = {
   extras: (offer) => ({ purgeAt: Timestamp.fromMillis(toMs(offer.sentAt) + OFFER_RETENTION_MS) }),
 };
 export const Calls: Collection<Call> = { name: "calls", parse: parseCall };
-export const Invites: Collection<Invite> = { name: "invites", parse: parseInvite };
+export const Invites: Collection<Invite> = {
+  name: "invites",
+  parse: parseInvite,
+  // It holds a friend's name and scrambled number, which nobody needs once it has run out.
+  extras: ({ expiresAt }): Data =>
+    expiresAt ? { purgeAt: Timestamp.fromMillis(toMs(expiresAt) + INVITE_KEPT_AFTER_EXPIRY_MS) } : {},
+};
 export const Blocks: Collection<Block> = { name: "blocks", parse: parseBlock };
 export const Reports: Collection<Report> = { name: "reports", parse: parseReport };
 

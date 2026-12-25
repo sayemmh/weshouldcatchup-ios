@@ -32,6 +32,8 @@ export const MAX_DAILY_LIMIT = 20;
 export const JUST_MISSED_GAP_MS = 7 * DAY;
 
 export const PERSONAL_INVITE_TTL_MS = 60 * DAY;
+/** For a while the link says that it ran out. Then Firestore deletes the invite. */
+export const INVITE_KEPT_AFTER_EXPIRY_MS = 7 * DAY;
 
 /** After a request is declined, asking again is quietly ignored for this long. */
 export const DECLINED_REQUEST_COOLDOWN_MS = 30 * DAY;

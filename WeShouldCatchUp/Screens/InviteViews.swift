@@ -163,12 +163,8 @@ struct AcceptInviteView: View {
     var body: some View {
         Page(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 16) {
-                    Cup(handle: 140).frame(width: 120, height: 120)
-                    Cup(isFull: false, handle: 38).frame(width: 120, height: 120)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 20)
+                TwoCups(isMineFull: false).frame(maxWidth: 260).frame(maxWidth: .infinity)
+                    .padding(.vertical, 20)
                 Text("\(invite.info.inviterName) wants to catch up").type(.title).accessibilityAddTraits(.isHeader)
                 Text(invite.info.kind == .personal
                     ? "Say yes and you'll hear when either of you is around."
