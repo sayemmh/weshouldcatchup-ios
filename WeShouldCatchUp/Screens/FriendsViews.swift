@@ -20,7 +20,7 @@ struct FriendsView: View {
                     Text(store.hasLoadedFriends ? "Nobody here yet. Invite someone you've been meaning to call." : "Loading")
                         .type(.body).foregroundStyle(Palette.muted)
                 }
-                ForEach(store.friendsList.requests) { request in
+                ForEach(store.friendsList.asking) { request in
                     Row {
                         TitleAndDetail(title: request.user.name, detail: "Wants to catch up with you")
                     } end: {
@@ -47,6 +47,9 @@ struct FriendsView: View {
                                 .buttonStyle(RowButton(isMain: true)).accessibilityLabel("Talk to \(friend.user.name)")
                         }
                     }
+                }
+                ForEach(store.friendsList.asked) { request in
+                    Row { TitleAndDetail(title: request.user.name, detail: "Asked, not answered yet") } end: {}
                 }
                 ForEach(store.friendsList.invites) { invite in
                     Row {

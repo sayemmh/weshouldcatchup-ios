@@ -10,6 +10,15 @@ public struct Person: Codable, Hashable, Sendable, Identifiable {
         self.id = id
         self.name = name
     }
+
+    enum CodingKeys: String, CodingKey { case id, name }
+
+    /// Someone who deleted their account has a name to show in old calls, but no id.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decodeIfPresent(String.self, forKey: .id) ?? ""
+        name = try values.decode(String.self, forKey: .name)
+    }
 }
 
 /// A time of day when someone never wants notifications. Minutes count from local midnight.
@@ -198,15 +207,23 @@ public struct Friend: Codable, Hashable, Sendable, Identifiable {
     public func isResting(at now: Date) -> Bool { (returnsAt ?? .distantPast) > now }
 }
 
-/// Someone who asked to catch up with me and is waiting for a yes.
+/// One of us asked the other to catch up, and the answer hasn't come yet.
 public struct FriendRequest: Codable, Hashable, Sendable, Identifiable {
+    public enum Direction: String, Codable, Sendable {
+        /// They asked me.
+        case incoming
+        /// I asked them.
+        case outgoing
+    }
     public var catchupId: String
     public var user: Person
+    public var direction: Direction
     public var id: String { catchupId }
 
-    public init(catchupId: String, user: Person) {
+    public init(catchupId: String, user: Person, direction: Direction = .incoming) {
         self.catchupId = catchupId
         self.user = user
+        self.direction = direction
     }
 }
 
@@ -236,6 +253,11 @@ public struct FriendsList: Codable, Hashable, Sendable {
         self.invites = invites
         self.requests = requests
     }
+
+    /// People waiting for my answer.
+    public var asking: [FriendRequest] { requests.filter { $0.direction == .incoming } }
+    /// People whose answer I'm waiting for.
+    public var asked: [FriendRequest] { requests.filter { $0.direction == .outgoing } }
 
     /// Around now, then ready, then resting. Within each, whoever you've gone longest without.
     public func sorted(at now: Date) -> [Friend] {
@@ -294,12 +316,12 @@ public struct InviteInfo: Codable, Hashable, Sendable {
 /// An invite sent to my phone number before I joined.
 public struct WaitingInvite: Codable, Hashable, Sendable, Identifiable {
     public var token: String
-    public var inviterName: String
+    public var inviter: Person
     public var id: String { token }
 
-    public init(token: String, inviterName: String) {
+    public init(token: String, inviter: Person) {
         self.token = token
-        self.inviterName = inviterName
+        self.inviter = inviter
     }
 }
 

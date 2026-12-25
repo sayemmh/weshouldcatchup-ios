@@ -119,7 +119,7 @@ public struct KnownPerson: Hashable, Sendable, Identifiable {
 }
 
 public enum ContactMatching {
-    public static let batchSize = 500
+    public static let batchSize = 1000
 
     /// Hash to contact name, for every number that can be read.
     public static func index(_ contacts: [PhoneContact], region: String, hash: (String) -> String) -> [String: String] {

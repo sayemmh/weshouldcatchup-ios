@@ -190,3 +190,7 @@ import Testing
         #expect(list.sorted(at: now).map(\.id) == ["Around", "Never", "Long ago", "Recent", "Resting"])
     }
 }
+
+@Test func aPhoneNumberIsScrambledTheWayTheServerExpects() {
+    #expect(PhoneNumbers.hash("+14045550142") == "8e8d64e084f13cb79bbb4615653e950bef9d4c39021c85e6e80b10e70fb10bb4")
+}

@@ -65,7 +65,7 @@ private struct TopLine: View {
                     Button("See who") { router.sheet = .friends }
                 }
             }
-        } else if let request = store.friendsList.requests.first {
+        } else if let request = store.friendsList.asking.first {
             line("\(request.user.name) wants to catch up", dot: true) { Button("Answer") { router.sheet = .friends } }
         } else if store.hasLoadedFriends, store.friendsList.friends.isEmpty {
             Text("We should catch up.").type(.title).frame(maxWidth: .infinity, alignment: .leading)

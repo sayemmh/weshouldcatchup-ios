@@ -213,7 +213,10 @@ public struct HTTPServer: Server {
     // MARK: Friends
 
     private struct CallReply: Decodable { var call: CallSummary }
-    private struct BlocksReply: Decodable { var blocks: [Person] }
+    private struct BlocksReply: Decodable {
+        struct Block: Decodable { var user: Person }
+        var blocks: [Block]
+    }
     private struct ReportBody: Encodable { var reason: ReportReason; var details: String?; var block: Bool }
 
     public func friends() async throws -> FriendsList { try await get("friends") }
@@ -228,7 +231,7 @@ public struct HTTPServer: Server {
     }
     public func blockedPeople() async throws -> [Person] {
         let reply: BlocksReply = try await get("blocks")
-        return reply.blocks
+        return reply.blocks.map(\.user)
     }
     public func block(userId: String) async throws { try await post("blocks", ["userId": userId]) }
     public func unblock(userId: String) async throws { try await post("blocks/\(userId)/remove") }

@@ -176,3 +176,6 @@ final class FakeBackend: @unchecked Sendable {
     }
     Issue.record(what, sourceLocation: location)
 }
+
+/// Gives background work a moment to reach its next wait.
+func settle() async { try? await Task.sleep(for: .milliseconds(30)) }

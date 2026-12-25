@@ -195,7 +195,7 @@ import Testing
 
     @Test func aFriendTappingConnectsTheOneWhoIsAround() async {
         let world = await talking(around: true)
-        #expect(world.backend.count("POST /calls/k1/joined") == 1)
+        await eventually("says it's in") { world.backend.count("POST /calls/k1/joined") == 1 }
         #expect(world.status.current?.phase == .talking)
         #expect(world.status.current?.friendName == "Maya")
     }
@@ -300,10 +300,46 @@ import Testing
 
     @Test func heartbeatsKeepTheCallAlive() async {
         let world = await talking()
-        await eventually("first beat") { world.backend.count("POST /calls/k1/heartbeat") == 1 }
-        try? await Task.sleep(for: .milliseconds(30))
-        world.time.advance(30)
-        await eventually("second beat") { world.backend.count("POST /calls/k1/heartbeat") == 2 }
+        await eventually("says it's in") { world.backend.count("POST /calls/k1/joined") == 1 }
+        #expect(world.backend.count("POST /calls/k1/heartbeat") == 0, "Both at once would collide on the server")
+        for beat in 1...2 {
+            await settle()
+            world.time.advance(30)
+            await eventually("beats") { world.backend.count("POST /calls/k1/heartbeat") == beat }
+        }
+    }
+
+    @Test func aSlowServerDoesntHideThatMyFriendIsHere() async {
+        let world = World()
+        world.allowCall("k1")
+        world.me(call: "k1")
+        world.backend.hold("POST /calls/k1/joined")
+        await world.signIn()
+        await eventually("joins") { !world.voice.joined.isEmpty }
+        world.voice.send(.joined)
+        await eventually("asks the server") { world.backend.isWaiting("POST /calls/k1/joined") }
+        world.voice.send(.friendJoined)
+        await eventually("talks anyway") { world.store.call?.isLive == true }
+        world.backend.release("POST /calls/k1/joined")
+    }
+
+    @Test func sayingImInIsRepeatedUntilTheServerHears() async {
+        let world = World()
+        world.allowCall("k1")
+        world.me(call: "k1")
+        world.backend.on("POST /calls/k1/joined", 503)
+        await world.signIn()
+        await eventually("joins") { !world.voice.joined.isEmpty }
+        world.voice.send(.joined)
+        await eventually("tries") { world.backend.count("POST /calls/k1/joined") == 1 }
+        await settle()
+        world.backend.on("POST /calls/k1/joined")
+        world.time.advance(3)
+        await eventually("tries again") { world.backend.count("POST /calls/k1/joined") == 2 }
+        await settle()
+        world.time.advance(3)
+        await settle()
+        #expect(world.backend.count("POST /calls/k1/joined") == 2)
     }
 
     @Test func muteAndSpeakerReachTheVoiceService() async {
@@ -367,10 +403,17 @@ import Testing
         await world.signIn()
         world.backend.on("POST /contacts/match", 200, #"{"matches":[{"hash":"h1","userId":"maya","name":"Maya"},{"hash":"h2","userId":"noor","name":"N"}]}"#)
         var names = ["h1": "Maya M", "h2": "Noor from work"]
-        for index in 0..<600 { names["x\(index)"] = "Someone" }
+        for index in 0..<1200 { names["x\(index)"] = "Someone" }
         let people = await world.store.peopleAlreadyHere(names: names)
         #expect(people == [KnownPerson(userId: "noor", name: "Noor from work")])
         #expect(world.backend.count("POST /contacts/match") == 2)
+
+        // The server only allows a few checks an hour, so looking again soon doesn't ask again.
+        #expect(await world.store.peopleAlreadyHere(names: names) == people)
+        #expect(world.backend.count("POST /contacts/match") == 2)
+        world.time.advance(1801)
+        _ = await world.store.peopleAlreadyHere(names: names)
+        #expect(world.backend.count("POST /contacts/match") == 4)
     }
 
     @Test func aSettingThatFailsToSaveGoesBack() async {

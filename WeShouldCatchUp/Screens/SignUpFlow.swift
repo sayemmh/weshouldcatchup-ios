@@ -328,7 +328,7 @@ struct SetupFlow: View {
                     .type(.body).foregroundStyle(Palette.muted).padding(.bottom, 12)
                 ForEach(waiting) { invite in
                     Row {
-                        TitleAndDetail(title: invite.inviterName, detail: "Already asked to catch up with you", hasDot: true)
+                        TitleAndDetail(title: invite.inviter.name, detail: "Already asked to catch up with you", hasDot: true)
                     } end: {
                         Button("Accept") {
                             Task {

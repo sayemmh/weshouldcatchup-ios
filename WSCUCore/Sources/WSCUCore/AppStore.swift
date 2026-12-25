@@ -132,6 +132,8 @@ public struct Ticker: Sendable {
     @ObservationIgnored private let timezone: @Sendable () -> String
 
     @ObservationIgnored private var callTasks: [Task<Void, Never>] = []
+    /// Tells the server I'm on the call. Only ever one.
+    @ObservationIgnored private var presence: Task<Void, Never>?
     /// Calls I've left, so a slow answer from the server can't pull me back in.
     @ObservationIgnored private var leftCalls: Set<String> = []
     @ObservationIgnored private var answeredOffers: Set<String> = []
@@ -139,6 +141,7 @@ public struct Ticker: Sendable {
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private var isSignedIn = false
     @ObservationIgnored private var deviceToken: String?
+    @ObservationIgnored private var contactCheck: (at: Date, hashes: [String], matches: [ContactMatch])?
 
     private enum Key {
         static let invite = "pendingInviteToken"
@@ -198,6 +201,7 @@ public struct Ticker: Sendable {
         pendingInvite = nil
         leftCalls = []
         answeredOffers = []
+        contactCheck = nil
         local.set(nil, for: Key.setupDone)
         status.show(nil)
     }
@@ -466,14 +470,14 @@ public struct Ticker: Sendable {
             return
         }
         guard isCurrent(callId) else { return }
-        callTasks.append(Task { await heartbeats(callId) })
         for await event in voice.join(pass) {
             guard isCurrent(callId) else { return }
-            await handle(event, callId: callId)
+            handle(event, callId: callId)
         }
     }
 
-    private func handle(_ event: VoiceEvent, callId: String) async {
+    /// Never waits for the server: what I hear is the truth, however slow the connection is.
+    private func handle(_ event: VoiceEvent, callId: String) {
         switch event {
         case .joined:
             if call?.stage == .connecting {
@@ -481,7 +485,8 @@ public struct Ticker: Sendable {
                 callTasks.append(Task { await giveUpWaiting(callId) })
             }
             voice.setSpeaker(call?.isSpeakerOn ?? false)
-            try? await server.reportJoined(callId)
+            presence?.cancel()
+            presence = Task { await reportPresence(callId) }
         case .friendJoined:
             call?.isReconnecting = false
             if call?.isLive == false { call?.stage = .talking(since: now) }
@@ -491,7 +496,9 @@ public struct Ticker: Sendable {
             call?.isReconnecting = true
             callTasks.append(Task { await waitForReturn(callId) })
         case .passExpiring:
-            if let pass = try? await server.joinCall(callId), isCurrent(callId) { voice.renew(token: pass.agoraToken) }
+            callTasks.append(Task {
+                if let pass = try? await server.joinCall(callId), isCurrent(callId) { voice.renew(token: pass.agoraToken) }
+            })
         case .reconnecting:
             call?.isReconnecting = true
         case .reconnected:
@@ -501,10 +508,22 @@ public struct Ticker: Sendable {
         }
     }
 
-    private func heartbeats(_ callId: String) async {
+    /// Says I'm in until the server has heard, or it would call this a missed call. After that,
+    /// says I'm still here. One at a time, because they change the same record.
+    private func reportPresence(_ callId: String) async {
         while isCurrent(callId) {
-            try? await server.heartbeat(callId)
+            do {
+                try await server.reportJoined(callId)
+                break
+            } catch let error as ServerError where (400..<500).contains(error.status) {
+                break
+            } catch {
+                do { try await ticker.sleep(3) } catch { return }
+            }
+        }
+        while isCurrent(callId) {
             do { try await ticker.sleep(30) } catch { return }
+            if isCurrent(callId) { try? await server.heartbeat(callId) }
         }
     }
 
@@ -573,6 +592,8 @@ public struct Ticker: Sendable {
     private func tearDownCall() {
         callTasks.forEach { $0.cancel() }
         callTasks = []
+        presence?.cancel()
+        presence = nil
         if call != nil { voice.leave() }
         call = nil
     }
@@ -697,13 +718,19 @@ public struct Ticker: Sendable {
     }
 
     /// Which of my contacts are already here and not yet friends. Nil means it couldn't check.
+    /// The server only allows a few checks an hour, so an answer is good for a while.
     public func peopleAlreadyHere(names: [String: String]) async -> [KnownPerson]? {
         let hashes = names.keys.sorted()
         var matches: [ContactMatch] = []
-        for start in stride(from: 0, to: hashes.count, by: ContactMatching.batchSize) {
-            let batch = Array(hashes[start..<min(start + ContactMatching.batchSize, hashes.count)])
-            guard let found = try? await server.matchContacts(hashes: batch) else { return nil }
-            matches += found
+        if let last = contactCheck, last.hashes == hashes, now < last.at + 1800 {
+            matches = last.matches
+        } else {
+            for start in stride(from: 0, to: hashes.count, by: ContactMatching.batchSize) {
+                let batch = Array(hashes[start..<min(start + ContactMatching.batchSize, hashes.count)])
+                guard let found = try? await server.matchContacts(hashes: batch) else { return nil }
+                matches += found
+            }
+            contactCheck = (now, hashes, matches)
         }
         var known = Set(friendsList.friends.map(\.user.id) + friendsList.requests.map(\.user.id))
         if let user { known.insert(user.id) }
