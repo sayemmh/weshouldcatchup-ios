@@ -1,27 +1,38 @@
 {
   "name": "we-should-catch-up-backend",
-  "version": "1.0.0",
-  "description": "Backend for We Should Catch Up - rotation engine, Agora tokens, push notifications",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Backend for We Should Catch Up: matching, calls, invites and notifications",
   "type": "module",
   "main": "dist/index.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
     "start": "node dist/index.js",
-    "lint": "eslint src/"
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "emulator:fetch": "node scripts/emulator.mjs"
   },
   "dependencies": {
-    "@fastify/cors": "^10.0.0",
-    "agora-token": "^2.0.3",
-    "dotenv": "^17.3.1",
-    "fastify": "^5.0.0",
-    "firebase-admin": "^12.0.0",
-    "resend": "^6.12.2"
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.1",
+    "agora-token": "^2.0.7",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.10",
+    "firebase-admin": "^14.7.0",
+    "resend": "^6.51.2"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "eslint": "^9.0.0",
-    "tsx": "^4.7.0",
-    "typescript": "^5.4.0"
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
   }
 }
