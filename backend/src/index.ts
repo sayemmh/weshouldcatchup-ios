@@ -1,102 +1,54 @@
 import "dotenv/config";
-import { readFileSync, existsSync } from "fs";
-import { resolve } from "path";
-import Fastify from "fastify";
-import cors from "@fastify/cors";
-import admin from "firebase-admin";
+import { existsSync } from "node:fs";
+import { applicationDefault, cert, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
+import { getMessaging } from "firebase-admin/messaging";
+import { readConfig } from "./config.js";
+import { SECOND } from "./domain/timing.js";
+import { buildServer } from "./server.js";
+import { AgoraTokens } from "./services/agora.js";
+import { FirebaseAuth } from "./services/auth.js";
+import { NoEmail, ResendEmail } from "./services/email.js";
+import { FcmNotifier } from "./services/push.js";
+import { startTicker } from "./ticker.js";
 
-import { startSweeper } from "./services/sweeper.js";
-import liveRoutes from "./routes/live.js";
-import callsRoutes from "./routes/calls.js";
-import catchupsRoutes from "./routes/catchups.js";
-import queueRoutes from "./routes/queue.js";
-import recatchRoutes from "./routes/recatch.js";
-import historyRoutes from "./routes/history.js";
-import profileRoutes from "./routes/profile.js";
-import waitlistRoutes from "./routes/waitlist.js";
-import reportRoutes from "./routes/report.js";
+const TICK_EVERY_MS = 3 * SECOND;
 
-// ---------------------------------------------------------------------------
-// Firebase Admin Initialization
-// ---------------------------------------------------------------------------
-
-// On Cloud Run, use Application Default Credentials (no key file needed).
-// Locally, load the service-account.json key file.
-const serviceAccountPath = resolve(
-  process.env.GOOGLE_APPLICATION_CREDENTIALS || "./service-account.json",
-);
-
-if (existsSync(serviceAccountPath)) {
-  const serviceAccount = JSON.parse(readFileSync(serviceAccountPath, "utf-8"));
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-    projectId: process.env.FIREBASE_PROJECT_ID,
-  });
-} else {
-  admin.initializeApp({
-    projectId: process.env.FIREBASE_PROJECT_ID,
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Fastify Server
-// ---------------------------------------------------------------------------
-
-const server = Fastify({
-  logger: true,
+const config = readConfig(process.env);
+const { credentialsPath } = config;
+const firebase = initializeApp({
+  credential:
+    credentialsPath && existsSync(credentialsPath) ? cert(credentialsPath) : applicationDefault(),
+  ...(config.firebaseProjectId ? { projectId: config.firebaseProjectId } : {}),
 });
 
-// Register CORS so the mobile/web clients can talk to us.
-await server.register(cors, {
-  origin: true, // reflect the request origin – fine for dev; lock down in prod
+const { app, tick, idle } = await buildServer({
+  db: getFirestore(firebase),
+  auth: new FirebaseAuth(getAuth(firebase)),
+  notifier: new FcmNotifier(getMessaging(firebase)),
+  tokens: new AgoraTokens(config.agoraAppId, config.agoraAppCertificate),
+  email: config.resendApiKey ? new ResendEmail(config.resendApiKey) : new NoEmail(),
+  phoneHashKey: config.phoneHashKey,
+  ownerEmail: config.ownerEmail,
+  allowAnonymousAuth: config.allowAnonymousAuth,
 });
 
-// ---------------------------------------------------------------------------
-// Register Route Plugins
-// ---------------------------------------------------------------------------
-
-await server.register(liveRoutes);
-await server.register(callsRoutes);
-await server.register(catchupsRoutes);
-await server.register(queueRoutes);
-await server.register(recatchRoutes);
-await server.register(historyRoutes);
-await server.register(profileRoutes);
-await server.register(waitlistRoutes);
-await server.register(reportRoutes);
-
-// ---------------------------------------------------------------------------
-// Health check
-// ---------------------------------------------------------------------------
-
-server.get("/health", async () => ({ status: "ok" }));
-
-// ---------------------------------------------------------------------------
-// Start Server
-// ---------------------------------------------------------------------------
-
-const PORT = Number(process.env.PORT) || 8080;
-
-try {
-  await server.listen({ port: PORT, host: "0.0.0.0" });
-  server.log.info(`Server listening on port ${PORT}`);
-  // Self-healing sweep: reconstructs rotation loops after restarts and drives
-  // the "still around?" soft check-in. Requires min/max-instances=1 on Cloud Run.
-  startSweeper();
-} catch (err) {
-  server.log.error(err);
-  process.exit(1);
+if (!config.resendApiKey || !config.ownerEmail) {
+  app.log.warn("RESEND_API_KEY or OWNER_EMAIL is not set: reports are stored but not emailed");
 }
+if (config.allowAnonymousAuth) app.log.warn("Anonymous sign-in is allowed");
 
-// ---------------------------------------------------------------------------
-// Graceful Shutdown
-// ---------------------------------------------------------------------------
+await app.listen({ port: config.port, host: "0.0.0.0" });
+const ticker = startTicker(() => tick(), TICK_EVERY_MS, app.log);
 
-const shutdown = async (signal: string) => {
-  server.log.info(`Received ${signal}. Shutting down gracefully...`);
-  await server.close();
+let stopping = false;
+async function shutDown(): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  await Promise.all([ticker.stop(), app.close()]);
+  await idle();
   process.exit(0);
-};
-
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
+}
+process.on("SIGINT", () => void shutDown());
+process.on("SIGTERM", () => void shutDown());
