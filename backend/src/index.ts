@@ -42,6 +42,9 @@ if (config.allowAnonymousAuth) app.log.warn("Anonymous sign-in is allowed");
 await app.listen({ port: config.port, host: "0.0.0.0" });
 const ticker = startTicker(() => tick(), TICK_EVERY_MS, app.log);
 
+// A stray rejection inside a library must not take down everyone's calls.
+process.on("unhandledRejection", (err) => app.log.error({ err }, "Unhandled rejection"));
+
 let stopping = false;
 async function shutDown(): Promise<void> {
   if (stopping) return;

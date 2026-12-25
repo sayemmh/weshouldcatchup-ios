@@ -40,6 +40,7 @@ export interface ServerOptions {
   /** Only for the simulator, which cannot verify a phone number. */
   allowAnonymousAuth?: boolean;
   rateLimits?: boolean;
+  jobsAtOnce?: number;
   log?: false | { level?: string; stream?: { write(line: string): void } };
 }
 
@@ -109,7 +110,7 @@ export async function buildServer(options: ServerOptions): Promise<Server> {
 
   return {
     app,
-    tick: (now = ctx.clock.now()) => tick(ctx, now),
+    tick: (now = ctx.clock.now()) => tick(ctx, now, options.jobsAtOnce),
     idle: () => ctx.pushes.idle(),
   };
 }

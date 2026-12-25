@@ -218,6 +218,11 @@ export async function connect(
     [me, friend],
   ] as const) {
     person.currentCallId = id;
+    // Having just been in touch counts as offered: nobody hears "Ana's around" from the friend
+    // they hung up on a moment ago.
+    if (person.around && !person.around.offered.includes(other.id)) {
+      person.around.offered.push(other.id);
+    }
     unit.cancel("next_offer", person.id);
     showActivity(unit, person, "talking", { friendName: nameOf(other) });
   }

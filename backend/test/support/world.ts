@@ -139,6 +139,8 @@ export async function createWorld(options: Partial<ServerOptions> = {}): Promise
       phoneHashKey: "test-key",
       ownerEmail: "owner@example.com",
       rateLimits: false,
+      // The emulator takes seconds to settle a conflict, so only some tests ask for conflicts.
+      jobsAtOnce: 1,
       log: { level: "warn" },
       ...options,
       ...more,
@@ -219,12 +221,14 @@ export async function createWorld(options: Partial<ServerOptions> = {}): Promise
     tick,
     async run(ms) {
       const end = clock.time + ms;
-      for (;;) {
+      // Ticks fall on a fixed 3-second grid, like a server that has been running all along.
+      for (let earliest = clock.time; ; earliest = clock.time + 1) {
         const next = await db.collection(JOBS).orderBy("dueAt").limit(1).get();
-        const dueAt = next.empty ? Infinity : toMs(next.docs[0]!.get("dueAt") as string);
-        const steps = Math.max(1, Math.ceil((dueAt - clock.time) / TICK));
-        if (clock.time + steps * TICK > end) break;
-        clock.time += steps * TICK;
+        if (next.empty) break;
+        const dueAt = Math.max(earliest, toMs(next.docs[0]!.get("dueAt") as string));
+        const at = START + Math.ceil((dueAt - START) / TICK) * TICK;
+        if (at > end) break;
+        clock.time = at;
         await tick();
       }
       clock.time = end;

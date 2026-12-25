@@ -45,7 +45,11 @@ const handlers: Record<JobType, Handler> = {
  * transaction as its effects, so ticking twice, from two instances, or after a restart changes
  * nothing. One failing job never stops the others.
  */
-export async function tick(ctx: Context, now: number): Promise<number> {
+export async function tick(
+  ctx: Context,
+  now: number,
+  jobsAtOnce = JOBS_AT_ONCE,
+): Promise<number> {
   const due = await ctx.db
     .collection(JOBS)
     .where("dueAt", "<=", toIso(now))
@@ -66,7 +70,7 @@ export async function tick(ctx: Context, now: number): Promise<number> {
       }
     }
   };
-  await Promise.all(Array.from({ length: JOBS_AT_ONCE }, worker));
+  await Promise.all(Array.from({ length: jobsAtOnce }, worker));
   return due.size;
 }
 
