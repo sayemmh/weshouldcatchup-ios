@@ -132,3 +132,5 @@ if __name__ == "__main__":
     server = serve(int(os.environ.get("PORT", "8080")), Voices())
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
     server.serve_forever()
+    # Agora's engine sometimes crashes when Python tidies up after it. There is nothing to tidy.
+    os._exit(0)

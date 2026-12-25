@@ -19,7 +19,8 @@ done
 gcloud auth print-access-token >/dev/null 2>&1 || gcloud auth login
 gh auth status >/dev/null 2>&1 || gh auth login --scopes workflow
 # GitHub asks for this separately before anyone may add automation.
-gh api -i user 2>/dev/null | grep -i '^x-oauth-scopes:' | grep -q workflow || gh auth refresh -h github.com -s workflow
+SCOPES=$(gh api -i user 2>/dev/null | grep -i '^x-oauth-scopes:' || true)
+[[ "$SCOPES" == *workflow* ]] || gh auth refresh -h github.com -s workflow
 [[ -z "$(git status --porcelain)" ]] || { echo "You have unsaved changes here. Commit or set them aside first."; exit 1; }
 
 REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
@@ -31,7 +32,8 @@ g() { gcloud "$@" --project "$PROJECT" --quiet; }
 
 say "2. Turning on Google Cloud services"
 g services enable run.googleapis.com artifactregistry.googleapis.com iamcredentials.googleapis.com \
-  sts.googleapis.com secretmanager.googleapis.com firestore.googleapis.com firebaserules.googleapis.com
+  sts.googleapis.com secretmanager.googleapis.com firestore.googleapis.com firebaserules.googleapis.com \
+  iam.googleapis.com cloudresourcemanager.googleapis.com firebase.googleapis.com serviceusage.googleapis.com
 
 say "3. A place for server builds"
 g artifacts repositories describe wscu --location $REGION >/dev/null 2>&1 ||

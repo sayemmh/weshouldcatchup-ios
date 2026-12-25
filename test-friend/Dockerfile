@@ -31,6 +31,8 @@ WORKDIR /app
 COPY *.py ./
 COPY sounds sounds
 # The build fails here if the phrases are missing, the logic is wrong or Agora's engine won't start.
-RUN python -m unittest && python -c "import voice; voice.Voice('0' * 32, '/tmp'); print('Agora starts')"
+# It ends without tidying up, as main.py does: Agora's engine sometimes crashes then.
+RUN python -m unittest && \
+    python -c "import os, voice; voice.Voice('0' * 32, '/tmp'); print('Agora starts', flush=True); os._exit(0)"
 USER nobody
 CMD ["python", "main.py"]
