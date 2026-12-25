@@ -35,6 +35,8 @@ at a time, and the first one to tap is talking to you.
 | Look (Owner) | Quiet and minimal, in coffee colours: catching up over a cup of coffee. See Design |
 | Platform (Owner) | iOS 18 and later |
 | Test friend (Owner) | One iPhone available, so a server-side friend that answers calls. App Review uses it too |
+| A friend taps (Owner) | If you're around with the app open, you're connected straight away, with a sound first. You already said you're free |
+| Server (Owner) | One copy always awake, about $44 a month, so offers go out on time and the app always opens quickly |
 | Late taps (*Default*) | Tapping an offer after it closed still connects if that friend is still around and free |
 | Rhythm (*Default*) | 30 days. If the two people chose differently, the longer gap wins |
 | Repeat pings (*Default*) | The same friend can notify you at most once a day unless you are around too |
