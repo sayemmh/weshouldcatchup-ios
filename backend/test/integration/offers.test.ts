@@ -282,6 +282,87 @@ describe("people the old app left half set up", () => {
   });
 });
 
+test("documents from the previous version, as they are in production", async () => {
+  const world = await createWorld();
+  const { db } = world;
+  const user = (displayName: string, status: string) => ({
+    phone: "+15551234567",
+    displayName,
+    fcmToken: `phone-${displayName.toLowerCase()}`,
+    status,
+    liveSince: toIso(START - 90 * DAY),
+    liveTTL: null,
+    queueOrder: ["pair-1"],
+    resumeAroundAfterCall: true,
+    createdAt: toIso(START - 100 * DAY),
+    updatedAt: toIso(START - 90 * DAY),
+  });
+  // Left "live" and "in a call" for good when the old server went away.
+  await db.collection("users").doc("ana").set(user("Ana", "live"));
+  await db.collection("users").doc("ben").set(user("Ben", "in_call"));
+  const pair = { userA: "ana", removedBy: null, createdAt: toIso(START - 95 * DAY) };
+  await db.collection("catchups").doc("pair-1").set({
+    ...pair,
+    userB: "ben",
+    status: "active",
+    invitedName: "Benny",
+    acceptedAt: toIso(START - 94 * DAY),
+    lastCallAt: toIso(START - 90 * DAY),
+    callCount: 2,
+    caughtUp: true,
+    recatchRequestedBy: "ben",
+  });
+  await db.collection("catchups").doc("never-answered").set({
+    ...pair,
+    userB: "",
+    status: "pending",
+    invitedName: "Grandma",
+    acceptedAt: null,
+    lastCallAt: null,
+    callCount: 0,
+  });
+  await db.collection("calls").doc("old-call").set({
+    catchupId: "pair-1",
+    participants: ["ana", "ben"],
+    agoraChannel: "wscu_old",
+    startedAt: toIso(START - 90 * DAY),
+    endedAt: null,
+    duration: null,
+  });
+
+  const ana = world.as("ana");
+  expect((await ana.get("/me")).body).toMatchObject({ around: null, call: null });
+  expect((await ana.get("/friends")).body).toMatchObject({
+    friends: [
+      {
+        catchupId: "pair-1",
+        user: { id: "ben", name: "Ben" },
+        lastTalkedAt: toIso(START - 90 * DAY),
+        callCount: 2,
+        rhythmDays: 30,
+        returnsAt: null,
+      },
+    ],
+    invites: [],
+    requests: [],
+  });
+  expect((await ana.get("/calls/history")).body.calls).toEqual([]);
+  expect((await ana.post("/calls/old-call/join")).body.error.code).toBe("call_over");
+  expect((await world.as("ben").post("/invites/never-answered/accept")).status).toBe(404);
+
+  await start(world, "ana");
+  await world.tick();
+  expect(offersSent(world)).toEqual([["ben", 0]]);
+
+  await ana.post("/delete-account");
+  for (const name of ["users", "catchups", "calls"]) {
+    for (const doc of (await db.collection(name).get()).docs) {
+      expect(doc.id).not.toBe("ana");
+      expect(JSON.stringify(doc.data())).not.toMatch(/"ana"|Grandma|Benny/);
+    }
+  }
+});
+
 describe("two friends who missed each other", () => {
   test("hear about it when they stop, once a week at most", async () => {
     const world = await createWorld();

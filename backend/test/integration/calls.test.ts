@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest";
+import { DocumentReference, type WriteResult } from "firebase-admin/firestore";
+import { describe, expect, test, vi } from "vitest";
 import { DAY, HOUR, MINUTE, SECOND, toIso } from "../../src/domain/timing.js";
 import { createWorld, START, TICK, type World } from "../support/world.js";
 
@@ -359,6 +360,62 @@ describe("rule 9: nobody can be stuck in a call", () => {
       await world.run(30 * SECOND);
       for (const who of ["ben", "ana"]) await world.as(who).post(`/calls/${callId}/heartbeat`);
     }
+    expect((await world.call(callId)).state).toBe("connected");
+  });
+
+  test("two phones that beat at the same instant do not hold each other up", async () => {
+    const world = await createWorld();
+    const { callId } = await connected(world);
+    const started = performance.now();
+    for (let i = 0; i < 20; i++) {
+      world.clock.time += 30 * SECOND;
+      const beats = await Promise.all(
+        ["ana", "ben"].map((who) => world.as(who).post(`/calls/${callId}/heartbeat`)),
+      );
+      expect(beats.map((beat) => beat.status)).toEqual([200, 200]);
+    }
+    // As transactions, a single pair of beats took over two seconds on the emulator.
+    expect(performance.now() - started).toBeLessThan(2000);
+    const now = toIso(world.clock.time);
+    expect((await world.call(callId)).lastSeenAt).toEqual({ ana: now, ben: now });
+  });
+
+  test("a beat that arrives while the call ends does not bring it back", async () => {
+    const world = await createWorld();
+    const { callId } = await connected(world);
+    world.clock.time += 30 * SECOND;
+    // Ben hangs up after Ana's beat has read the call, but before it is written.
+    const write = DocumentReference.prototype.update;
+    const spy = vi.spyOn(DocumentReference.prototype, "update").mockImplementation(async function (
+      this: DocumentReference,
+      ...change: unknown[]
+    ) {
+      await world.as("ben").post(`/calls/${callId}/end`);
+      return (write as (...args: unknown[]) => Promise<WriteResult>).apply(this, change);
+    });
+    expect((await world.as("ana").post(`/calls/${callId}/heartbeat`)).status).toBe(200);
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    expect(await world.call(callId)).toMatchObject({ state: "ended", durationSeconds: 30 });
+    await expectFree(world, "ana", "ben");
+    expect((await world.as("ana").post(`/calls/${callId}/heartbeat`)).body.error.code).toBe("call_over");
+  });
+
+  test("a beat is not lost to a transaction that rewrites the call at the same time", async () => {
+    const world = await createWorld();
+    const { callId } = await connected(world);
+    for (let i = 0; i < 5; i++) {
+      world.clock.time += 30 * SECOND;
+      // Joining again, as after a dropped connection, rewrites everyone's "last seen".
+      const replies = await Promise.all([
+        world.as("ben").post(`/calls/${callId}/joined`),
+        world.as("ana").post(`/calls/${callId}/heartbeat`),
+      ]);
+      expect(replies.map((reply) => reply.status)).toEqual([200, 200]);
+      const now = toIso(world.clock.time);
+      expect((await world.call(callId)).lastSeenAt).toEqual({ ana: now, ben: now });
+    }
+    await world.run(89 * SECOND);
     expect((await world.call(callId)).state).toBe("connected");
   });
 

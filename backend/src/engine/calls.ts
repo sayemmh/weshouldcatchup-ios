@@ -1,3 +1,4 @@
+import { FieldPath } from "firebase-admin/firestore";
 import { transact, type Context } from "../context.js";
 import { callOver, justMissed, notFound } from "../errors.js";
 import {
@@ -134,13 +135,22 @@ export async function joinedCall(ctx: Context, userId: string, callId: string): 
   });
 }
 
+/**
+ * Not a transaction: two phones that joined together beat at the same instant for the whole
+ * call, and would keep each other waiting. Writing only this person's own "last seen" is safe
+ * without one. It cannot revive a call that ends meanwhile, because it never touches the state,
+ * and a transaction on the same call either sees the beat or leaves it in place.
+ */
 export async function heartbeat(ctx: Context, userId: string, callId: string): Promise<Call> {
-  return transact(ctx, async (unit) => {
-    const call = await myCall(unit, userId, callId);
-    if (isOver(call, unit.now)) throw callOver();
-    call.lastSeenAt[userId] = unit.nowIso;
-    return call;
-  });
+  const call = await getCall(ctx.db, callId);
+  if (!call?.participants.includes(userId)) throw notFound();
+  const now = ctx.clock.now();
+  if (isOver(call, now)) throw callOver();
+  await ctx.db
+    .collection(Calls.name)
+    .doc(callId)
+    .update(new FieldPath("lastSeenAt", userId), toIso(now));
+  return call;
 }
 
 /** Both apps call this. Only the first changes anything; the second reads the result. */
