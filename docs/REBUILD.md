@@ -1,0 +1,137 @@
+# WSCU rebuild: decisions and spec
+
+This replaces `FABLE_BUILD_PLAN.md` as the source of truth. Decisions marked **Owner** came
+from the December 2026 product interview. Lines marked *Default* are engineering choices the
+owner has not ruled on; change them freely.
+
+## The product in one sentence
+
+You say how long you're around, friends you've both agreed to catch up with hear about it a few
+at a time, and the first one to tap is talking to you.
+
+## Decisions
+
+| Area | Decision |
+|---|---|
+| Path (Owner) | Rebuild, prove it with about 10 pairs of real friends, then submit to Apple |
+| Ambition (Owner) | Prove people come back, then decide on a business. No payments now |
+| Around (Owner) | You choose how long. A Lock Screen status shows it is on, and stopping is easy |
+| Ending (Owner) | When time is up it asks whether to extend. No answer in about a minute turns it off. It never sits on unnoticed |
+| Who hears (Owner) | One friend, then the next 15 seconds later, and onward. At most 3 offers open; each closes after 45 seconds |
+| Choosing (Owner) | No "ask Maya" button. The app picks; the surprise is the point |
+| Visibility (Owner) | Friends you've both agreed to can see that you're around and tap to talk |
+| Nobody free (Owner) | Nothing happens. It ends quietly |
+| After a call (Owner) | The friend returns by themselves on a rhythm, such as monthly |
+| Ringing (Owner) | No CallKit, no slide-to-answer. Notifications you tap to join |
+| Daily limit (Owner) | Starts at 4 "a friend is around" notifications a day, across all friends. Each person can change it |
+| Quiet (Owner) | Respect Focus. No default quiet hours; people set any times they never want notifications |
+| Follow-ups (Owner) | At most one "you two just missed each other" a week. No "Missed Maya" messages |
+| Invites (Owner) | Friends must install the app. A personal link per friend, plus one reusable link where the owner approves each person |
+| After the call (Owner) | Suggest the next friend to invite |
+| Contacts (Owner) | Show which contacts are already here |
+| First run (Owner) | Explain, then sign up. The explanation must be much better than today |
+| Login (Owner) | Phone number only |
+| Icon name (Owner) | WSCU |
+| Platform (Owner) | iOS 18 and later |
+| Test friend (Owner) | One iPhone available, so a server-side friend that answers calls. App Review uses it too |
+| Late taps (*Default*) | Tapping an offer after it closed still connects if that friend is still around and free |
+| Rhythm (*Default*) | 30 days. If the two people chose differently, the longer gap wins |
+| Repeat pings (*Default*) | The same friend can notify you at most once a day unless you are around too |
+| Durations (*Default*) | 30 minutes, 1 hour, 2 hours; the last choice is remembered |
+
+## Matching rules
+
+These are the invariants the tests assert.
+
+1. While someone is around, a new offer goes out every 15 seconds while fewer than 3 are open.
+   An offer closes 45 seconds after it was sent.
+2. Order: friends who are around too, then never talked, then longest since you talked.
+3. A friend is skipped when: blocked, removed or pending; resting (rhythm not elapsed); in a
+   call; already holding an open offer from anyone; already offered in this session; or has no
+   device token.
+4. A friend who is not around is also skipped when: at their daily limit; inside their
+   do-not-notify times; or already notified by this person today. "Today" is the recipient's
+   local day.
+5. A person is in at most one call. Accepting is a transaction; the loser of a race gets a clear
+   "just missed" answer, never a second channel.
+6. A pair counts as having talked only after **both** joined the voice channel.
+7. When a call starts, every other open offer from either person closes.
+8. After a call, anyone whose around time has not run out goes back to being around, with the
+   list of already-offered friends kept.
+9. A call that never connects within 60 seconds is `missed`; one with no heartbeat for 90 seconds
+   is ended. Nobody can be stuck in a call.
+10. At the end time: send the check-in, stop sending offers, wait 60 seconds, then turn off. If a
+    call is in progress, just end the around time when the call ends.
+11. All limits and timers live in Firestore, so a restart or a second server instance changes
+    nothing.
+
+## Backend contract
+
+All routes need a Firebase ID token except `GET /health`, `POST /waitlist-signup` and
+`GET /public/invites/:token`. Errors are `{ "error": { "code": string, "message": string } }`.
+Times are ISO 8601 in UTC with milliseconds.
+
+**Me**
+- `GET /me` → `{ user, around, call }`
+  - `user`: `{ id, displayName, dailyLimit, quietTimes, timezone, lastDurationMinutes, discoverable }`
+  - `around`: `null | { sessionId, startedAt, endsAt, checkInExpiresAt }`
+  - `call`: `null | { callId, state, otherUser: { id, name } }`
+- `POST /settings` any of `{ displayName, dailyLimit (0-20), quietTimes, timezone, discoverable }`
+  - `quietTimes`: `[{ startMinute, endMinute, days }]`, minutes after local midnight, days 0 (Sunday) to 6. A range may cross midnight and belongs to the day it starts
+- `POST /device-token { token }`, `POST /device-token/remove`
+- `POST /delete-account`
+
+**Around**
+- `POST /around/start { durationMinutes (15-240) }` → `{ around }`
+- `POST /around/extend { minutes }` → `{ around }`
+- `POST /around/stop` → `{ around: null }`
+
+**Friends**
+- `GET /friends` → `{ friends: [{ catchupId, user: { id, name }, isAround, aroundUntil, lastTalkedAt, callCount, rhythmDays, returnsAt }], invites, requests }`
+- `POST /friends/:catchupId/rhythm { days }` (0 means no rest)
+- `POST /friends/:catchupId/remove`
+- `POST /friends/:catchupId/talk` → `{ call }`, only while that friend is around
+- `POST /friends/:catchupId/report { reason, details?, block }`
+- `POST /blocks { userId }`, `GET /blocks`, `POST /blocks/:userId/remove`
+
+**Offers and calls**
+- `POST /offers/:offerId/accept` → `{ call }`, or 409 `just_missed`
+- `POST /offers/:offerId/decline`
+- `POST /calls/:callId/join` → `{ callId, agoraChannel, agoraToken, uid, expiresAt, otherUser }` (also renews the token)
+- `POST /calls/:callId/joined`, `/heartbeat` (every 30 s), `/end`
+- `GET /calls/history`, connected calls only
+
+**Invites and contacts**
+- `POST /invites { name?, phoneHash? }` → `{ token, url }`; `POST /invites/:token/cancel`
+- `GET /public/invites/:token` → `{ inviterName, kind }`
+- `POST /invites/:token/accept`: a personal link makes you friends; the reusable link sends a request
+- `GET /my-link`, `POST /my-link/reset`
+- `POST /requests/:catchupId/approve`, `/decline`
+- `GET /invites/incoming`: invites addressed to my verified phone number
+- `POST /contacts/match { hashes }` → `{ matches: [{ hash, userId, name }] }`
+- `POST /friends/request { userId }`: one person at a time
+
+`phoneHash` is SHA-256 of the E.164 number. The server stores only a keyed hash of that.
+Invite tokens are random, separate from pair IDs, and personal ones expire after 60 days.
+
+## Notifications
+
+| Type | Copy | Level | Limit |
+|---|---|---|---|
+| `offer` | "{name}'s around. Got a few minutes?" | Active, sound. Focus can silence it | Daily limit, quiet times |
+| `offer_closed` | Silent: removes the offer from the Lock Screen | Background | |
+| `call_ready` | "{name}'s in. Tap to talk." | Time-sensitive: the person asked for this minutes ago | |
+| `check_in` | "Still around? Answer in a minute or we'll turn it off." | Time-sensitive, Extend and Stop buttons | One per end time |
+| `invite_accepted`, `friend_request` | "{name} is in. You'll hear when they're around." / "{name} wants to catch up with you." | Active | |
+| `just_missed` | "You and {name} were both around but missed each other." | Passive | One a week, quiet times |
+| `state_changed` | Silent refresh | Background | |
+
+## Phases
+
+1. Matching, calls and notifications on the server, with simulated-day tests
+2. Design direction chosen from three mockups
+3. iOS app: explanation and sign-up, home, call, after-call, settings, Lock Screen status and controls
+4. Invites, contacts, reusable link, invite web page
+5. Test friend that answers calls; device tests; accessibility pass
+6. TestFlight with 10 pairs; measure calls per pair per week and week-4 return
+7. App Store submission with accurate notes and a working demo
