@@ -266,8 +266,12 @@ public struct Ticker: Sendable {
     public func keepFresh() async {
         while !Task.isCancelled {
             await refresh()
-            let isBusy = around != nil || call != nil || offer != nil
-            do { try await ticker.sleep(isBusy ? 3 : 20) } catch { return }
+            // Look up often even while idle: tapping "I'm around" must not wait out a long sleep.
+            var waited = 0.0
+            repeat {
+                do { try await ticker.sleep(3) } catch { return }
+                waited += 3
+            } while waited < 20 && around == nil && call == nil && offer == nil
         }
     }
 

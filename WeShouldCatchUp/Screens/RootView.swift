@@ -72,7 +72,8 @@ struct RootView: View {
             await store.keepFresh()
         }
         .onOpenURL(perform: open)
-        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+        // The name itself, not Apple's constant: some builds made with Xcode 26 couldn't find that on iOS 18.
+        .onContinueUserActivity("NSUserActivityTypeBrowsingWeb") { activity in
             if let url = activity.webpageURL { open(url) }
         }
     }

@@ -34,7 +34,7 @@ safe to run twice.
 ## Work on it
 
 ```bash
-./scripts/check-ios.sh       # Mac: build, walk every screen, save pictures to build/check/screens
+./scripts/check-ios.sh       # Mac with Xcode 26.2+: build, walk every screen, save pictures to build/check/screens
 ./scripts/check-backend.sh   # Node 22, Python 3 and Java 21: every server check
 swift test --package-path WSCUCore
 ./scripts/design-lint.sh     # screens stay on the design system

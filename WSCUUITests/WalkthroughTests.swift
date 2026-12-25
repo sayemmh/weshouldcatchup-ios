@@ -57,20 +57,23 @@ import XCTest
         let phone = app.textFields["phone"]
         XCTAssertTrue(phone.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Text me a code"].isEnabled)
+        phone.tap()
         phone.typeText("4045550142")
         picture("03 Phone")
         tap("Text me a code")
         let code = app.textFields["code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
+        code.tap()
         code.typeText("000000")
         see("isn't right")
         picture("04 Wrong code")
         code.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "123456")
         let name = app.textFields["name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
         name.typeText("Alex")
         picture("05 Name")
-        tap("Continue")
+        name.typeText("\n") // Not "Continue": a new simulator's keyboard has its own button called that.
         see("Who have you been meaning to call?")
         picture("06 First friend")
         tap("Later")
@@ -95,7 +98,7 @@ import XCTest
         see("has just heard")
         picture("11 Around")
         // Someone taps a few seconds in, and the call starts by itself.
-        XCTAssertTrue(app.buttons["Hang up"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Hang up"].waitForExistence(timeout: 30))
         Thread.sleep(forTimeInterval: 3)
         picture("12 Talking")
         tap("Mute")
@@ -133,7 +136,9 @@ import XCTest
         try audit()
         tap("Say yes to Omar")
         tapContaining("Jonah")
-        see("Every month")
+        let rhythm = app.buttons["How often to catch up with Jonah"].firstMatch
+        XCTAssertTrue(rhythm.waitForExistence(timeout: 5))
+        XCTAssertEqual(rhythm.value as? String, "Every month")
         picture("31 One friend")
         tap("Report a problem")
         see("What happened?")

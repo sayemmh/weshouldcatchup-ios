@@ -65,6 +65,41 @@ import Testing
         #expect(world.store.user?.lastDurationMinutes == 60)
     }
 
+    /// With notifications off, looking again is the only way to notice that someone answered.
+    @Test func aCallThatStartsRightAfterGoingAroundIsNoticedInSeconds() async {
+        let world = World()
+        await world.signIn()
+        let loop = Task { await world.store.keepFresh() }
+        defer { loop.cancel() }
+        await eventually("it has looked once") { world.backend.count("GET /me") >= 2 }
+        await settle()
+        world.time.advance(4)
+        let idle = world.backend.count("GET /me")
+        world.backend.on("POST /around/start", 200, #"{"around":\#(world.aroundJSON())}"#)
+        await world.store.goAround(minutes: 60)
+        await settle()
+        world.time.advance(3)
+        await eventually("it looks again") { world.backend.count("GET /me") > idle }
+    }
+
+    @Test func idleScreensLookOnlyNowAndThen() async {
+        let world = World()
+        await world.signIn()
+        let loop = Task { await world.store.keepFresh() }
+        defer { loop.cancel() }
+        await eventually("it has looked once") { world.backend.count("GET /me") >= 2 }
+        let before = world.backend.count("GET /me")
+        for _ in 0..<6 {
+            await settle()
+            world.time.advance(3)
+        }
+        await settle()
+        #expect(world.backend.count("GET /me") == before)
+        await settle()
+        world.time.advance(3)
+        await eventually("about every 20 seconds") { world.backend.count("GET /me") > before }
+    }
+
     @Test func stoppingNeverFailsSilently() async {
         let world = World()
         world.me(around: world.aroundJSON())

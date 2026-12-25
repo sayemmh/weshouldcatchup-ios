@@ -32,6 +32,10 @@ if [[ "${1:-}" == "--dry" ]]; then
     sed 's|<string>upload</string>|<string>export</string>|' "$EXPORT_OPTIONS" > "$EXPORT_ONLY_PLIST"
 fi
 
+# Firebase needs Xcode 26.2 or later, and so does Apple for new uploads.
+XCODE=$(xcodebuild -version 2>/dev/null | awk 'NR==1 {print $2}' || true)
+[[ "$(printf '26.2\n%s\n' "${XCODE:-0}" | sort -V | head -1)" == 26.2 ]] || { echo "Update Xcode to 26.2 or later. This Mac has ${XCODE:-none}."; exit 1; }
+
 mkdir -p "$BUILD_DIR"
 rm -rf "$ARCHIVE_PATH" "$EXPORT_PATH"
 
