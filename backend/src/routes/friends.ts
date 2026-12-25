@@ -95,10 +95,13 @@ export function friendRoutes(app: FastifyInstance, ctx: Context): void {
           createdAt,
           expiresAt,
         })),
-      // Only the ones waiting for this person's answer.
       requests: known
-        .filter(({ pair }) => pair.status === "requested" && pair.requestedBy !== me)
-        .map(({ pair, friend }) => ({ catchupId: pair.id, user: personView(friend.id, friend) })),
+        .filter(({ pair }) => pair.status === "requested")
+        .map(({ pair, friend }) => ({
+          catchupId: pair.id,
+          user: personView(friend.id, friend),
+          direction: pair.requestedBy === me ? "outgoing" : "incoming",
+        })),
     };
   });
 

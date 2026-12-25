@@ -14,8 +14,9 @@
     "typecheck": "tsc --noEmit",
     "start": "node dist/index.js",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run --project unit --project integration",
     "test:unit": "vitest run --project unit",
+    "test:app": "vitest run --project app",
     "emulator:fetch": "node scripts/emulator.mjs"
   },
   "dependencies": {

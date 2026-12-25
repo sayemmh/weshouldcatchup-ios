@@ -10,15 +10,6 @@ public struct Person: Codable, Hashable, Sendable, Identifiable {
         self.id = id
         self.name = name
     }
-
-    enum CodingKeys: String, CodingKey { case id, name }
-
-    /// Someone who deleted their account has a name to show in old calls, but no id.
-    public init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        id = try values.decodeIfPresent(String.self, forKey: .id) ?? ""
-        name = try values.decode(String.self, forKey: .name)
-    }
 }
 
 /// A time of day when someone never wants notifications. Minutes count from local midnight.
@@ -316,12 +307,12 @@ public struct InviteInfo: Codable, Hashable, Sendable {
 /// An invite sent to my phone number before I joined.
 public struct WaitingInvite: Codable, Hashable, Sendable, Identifiable {
     public var token: String
-    public var inviter: Person
+    public var inviterName: String
     public var id: String { token }
 
-    public init(token: String, inviter: Person) {
+    public init(token: String, inviterName: String) {
         self.token = token
-        self.inviter = inviter
+        self.inviterName = inviterName
     }
 }
 

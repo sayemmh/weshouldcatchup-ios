@@ -162,12 +162,13 @@ describe("the reusable link", () => {
     const { catchupId } = asked.body;
     expect(await friendsOf(world, "ben")).toMatchObject({
       friends: [],
-      requests: [], // only the person who was asked has something to answer
+      requests: [{ catchupId, user: { id: "ana", name: "Ana" }, direction: "outgoing" }],
     });
     expect((await world.as("ben").post(`/friends/${catchupId}/talk`)).status).toBe(404);
     expect((await friendsOf(world, "ana")).requests).toContainEqual({
       catchupId,
       user: { id: "ben", name: "Ben" },
+      direction: "incoming",
     });
     expect((await friendsOf(world, "ana")).requests).toHaveLength(2);
 

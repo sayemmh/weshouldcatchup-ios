@@ -29,9 +29,15 @@ jobs:
       - run: ./scripts/check-backend.sh
 
   app-logic:
-    runs-on: ubuntu-latest
-    container: swift:6.2
-    timeout-minutes: 15
+    runs-on: ubuntu-latest # Comes with Swift.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
       - run: swift test --package-path WSCUCore
+      # Several phones' real app code against the real server.
+      - run: npm ci --no-audit --no-fund && npm run test:app
+        working-directory: backend

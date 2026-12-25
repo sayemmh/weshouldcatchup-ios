@@ -15,6 +15,16 @@ export default defineConfig({
           maxWorkers: 4,
         },
       },
+      {
+        // The app's own Swift code against this server. Needs Swift 6, so `npm test` leaves it out.
+        test: {
+          name: "app",
+          include: ["test/app/**/*.test.ts"],
+          globalSetup: "test/support/emulator.ts",
+          testTimeout: 600_000,
+          hookTimeout: 60_000,
+        },
+      },
     ],
   },
 });

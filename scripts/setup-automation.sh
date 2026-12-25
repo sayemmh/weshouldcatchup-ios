@@ -46,16 +46,43 @@ g secrets describe wscu-phone-hash-key >/dev/null 2>&1 ||
 g secrets add-iam-policy-binding wscu-phone-hash-key --member "serviceAccount:$RUNTIME" \
   --role roles/secretmanager.secretAccessor >/dev/null
 
-say "5. Letting GitHub deploy, from the main branch of this repository only"
+say "5. Where reports of abuse go"
+# Apple requires someone to read these. Kept as a secret so it never shows up in logs.
+SETTINGS=$(g run services describe $SERVICE --region $REGION --format=json |
+  python3 -c 'import json,sys; print(*[e["name"] for e in json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0].get("env", [])])')
+SECRET_NAMES=(wscu-phone-hash-key)
+if [[ " $SETTINGS " == *" OWNER_EMAIL "* ]]; then
+  echo "Already set on the server."
+else
+  if ! g secrets describe wscu-owner-email >/dev/null 2>&1; then
+    read -rp "Email address for reports: " EMAIL
+    [[ "$EMAIL" == *@*.* ]] || { echo "That isn't an email address."; exit 1; }
+    printf '%s' "$EMAIL" | g secrets create wscu-owner-email --data-file=- --replication-policy automatic
+  fi
+  g secrets add-iam-policy-binding wscu-owner-email --member "serviceAccount:$RUNTIME" \
+    --role roles/secretmanager.secretAccessor >/dev/null
+  SECRET_NAMES+=(wscu-owner-email)
+fi
+[[ " $SETTINGS " == *" RESEND_API_KEY "* ]] ||
+  echo "Note: the server has no RESEND_API_KEY, so reports are saved but not emailed until you add one in Cloud Run."
+for name in AGORA_APP_ID AGORA_APP_CERTIFICATE; do
+  [[ " $SETTINGS " == *" $name "* ]] || echo "Note: the server has no $name. The new version won't start without it."
+done
+
+say "6. Letting GitHub deploy, from the main branch of this repository only"
 ACCOUNT="github-deploy@$PROJECT.iam.gserviceaccount.com"
 g iam service-accounts describe "$ACCOUNT" >/dev/null 2>&1 ||
   g iam service-accounts create github-deploy --display-name "Deploys the server from GitHub"
-for role in roles/run.developer roles/datastore.indexAdmin roles/firebaserules.admin roles/serviceusage.serviceUsageConsumer; do
+for role in roles/run.developer roles/datastore.indexAdmin roles/firebaserules.admin roles/firebase.viewer roles/serviceusage.serviceUsageConsumer; do
   for attempt in 1 2 3 4 5; do  # A new account takes a few seconds to exist everywhere.
     g projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$ACCOUNT" --role $role --condition None >/dev/null 2>&1 && break
     [[ $attempt == 5 ]] && { echo "Couldn't grant $role"; exit 1; }
     sleep 5
   done
+done
+# So a deploy can see that a secret exists. It can't read it.
+for name in "${SECRET_NAMES[@]}"; do
+  g secrets add-iam-policy-binding "$name" --member "serviceAccount:$ACCOUNT" --role roles/secretmanager.viewer >/dev/null
 done
 g artifacts repositories add-iam-policy-binding wscu --location $REGION \
   --member "serviceAccount:$ACCOUNT" --role roles/artifactregistry.writer >/dev/null
@@ -78,12 +105,12 @@ POOL="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github"
 g iam service-accounts add-iam-policy-binding "$ACCOUNT" --role roles/iam.workloadIdentityUser \
   --member "principalSet://iam.googleapis.com/$POOL/attribute.repository_id/$REPO_ID" >/dev/null
 
-say "6. Telling GitHub where to deploy"
+say "7. Telling GitHub where to deploy"
 gh variable set GCP_PROJECT --body "$PROJECT"
 gh variable set GCP_DEPLOY_ACCOUNT --body "$ACCOUNT"
 gh variable set GCP_IDENTITY_PROVIDER --body "$POOL/providers/wscu"
 
-say "7. Turning on the automation"
+say "8. Turning on the automation"
 START=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse HEAD)
 git fetch --quiet origin "$BRANCH"
 git switch --quiet "$BRANCH" 2>/dev/null || git switch --quiet --track "origin/$BRANCH"

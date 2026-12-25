@@ -92,12 +92,12 @@ Times are ISO 8601 in UTC with milliseconds.
 - `POST /around/activity-token { token }`: ActivityKit push token for the Lock Screen status
 
 **Friends**
-- `GET /friends` → `{ friends: [{ catchupId, user: { id, name }, isAround, aroundUntil, lastTalkedAt, callCount, rhythmDays, returnsAt }], invites, requests }`
+- `GET /friends` → `{ friends: [{ catchupId, user: { id, name }, isAround, aroundUntil, lastTalkedAt, callCount, rhythmDays, returnsAt }], invites, requests }`. `requests` are `{ catchupId, user, direction: "incoming" | "outgoing" }`
 - `POST /friends/:catchupId/rhythm { days }` (0 means no rest)
 - `POST /friends/:catchupId/remove`
 - `POST /friends/:catchupId/talk` → `{ call }`, only while that friend is around
 - `POST /friends/:catchupId/report { reason, details?, block }`
-- `POST /blocks { userId }`, `GET /blocks`, `POST /blocks/:userId/remove`
+- `POST /blocks { userId }`, `GET /blocks` → `{ blocks: [{ id, name }] }`, `POST /blocks/:userId/remove`
 
 **Offers and calls**
 - `POST /offers/:offerId/accept` → `{ call }`, or 409 `just_missed`
@@ -112,8 +112,8 @@ Times are ISO 8601 in UTC with milliseconds.
 - `POST /invites/:token/accept`: a personal link makes you friends; the reusable link sends a request
 - `GET /my-link`, `POST /my-link/reset`
 - `POST /requests/:catchupId/approve`, `/decline`
-- `GET /invites/incoming`: invites addressed to my verified phone number
-- `POST /contacts/match { hashes }` → `{ matches: [{ hash, userId, name }] }`
+- `GET /invites/incoming` → `{ invites: [{ token, inviterName }] }`: invites addressed to my verified phone number
+- `POST /contacts/match { hashes }` (1000 at a time, 20 times an hour) → `{ matches: [{ hash, userId, name }] }`
 - `POST /friends/request { userId }`: one person at a time
 
 `phoneHash` is SHA-256 of the E.164 number. The server stores only a keyed hash of that.

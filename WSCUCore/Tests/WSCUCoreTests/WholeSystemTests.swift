@@ -317,7 +317,7 @@ import Testing
         _ = try #require(await maya.store.createInvite(name: "Priya", phoneHash: PhoneNumbers.hash(priya.number)))
         await priya.signUp(name: "Priya")
         let waiting = await priya.store.waitingInvites()
-        #expect(waiting.map(\.inviter.name) == ["Maya"])
+        #expect(waiting.map(\.inviterName) == ["Maya"])
         await priya.store.openInvite(token: try #require(waiting.first).token)
         await priya.store.answerInvite(yes: true)
         #expect(priya.friend(maya) != nil)

@@ -21,7 +21,7 @@ export const inviteUrl = (token: string): string => `${SITE}/invite/${token}`;
 /** Firestore accepts at most this many values in one "in" filter. */
 const IN_FILTER_LIMIT = 30;
 /** The app sends this many at a time. */
-const MAX_CONTACTS = 500;
+const MAX_CONTACTS = 1000;
 
 /** The only invite route without sign-in: what the web page shows before the app is installed. */
 export function publicInviteRoutes(app: FastifyInstance, ctx: Context): void {

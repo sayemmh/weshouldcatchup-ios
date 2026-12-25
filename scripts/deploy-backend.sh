@@ -23,10 +23,16 @@ docker push "$IMAGE"
 PREVIOUS=$(run services describe "$SERVICE" --format='value(status.traffic[0].revisionName)')
 echo "Live now: $PREVIOUS"
 
+# Reports of abuse are emailed to the address saved here by setup-automation.sh.
+SECRETS=PHONE_HASH_KEY=wscu-phone-hash-key:latest
+if gcloud secrets describe wscu-owner-email --project "$PROJECT" >/dev/null 2>&1; then
+  SECRETS+=,OWNER_EMAIL=wscu-owner-email:latest
+fi
+
 # One copy always running with its processor on: it sends the next offer every 15 seconds.
 run deploy "$SERVICE" --image "$IMAGE" --no-traffic --tag candidate \
   --min-instances 1 --max-instances 3 --no-cpu-throttling \
-  --update-secrets PHONE_HASH_KEY=wscu-phone-hash-key:latest
+  --update-secrets "$SECRETS"
 
 CANDIDATE=$(run services describe "$SERVICE" --format=json | python3 -c '
 import json, sys
