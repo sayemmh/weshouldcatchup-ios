@@ -86,10 +86,14 @@ export function meRoutes(app: FastifyInstance, ctx: Context): void {
     },
   );
 
-  app.post("/device-token/remove", async (request) => {
-    await removeDeviceToken(ctx, request.identity.uid);
-    return { ok: true };
-  });
+  app.post<{ Body: { token?: string } }>(
+    "/device-token/remove",
+    { schema: { body: schema.body({ token: schema.pushToken }) } },
+    async (request) => {
+      await removeDeviceToken(ctx, request.identity.uid, request.body.token);
+      return { ok: true };
+    },
+  );
 
   app.post("/delete-account", async (request) => {
     await deleteAccount(ctx, request.identity.uid);

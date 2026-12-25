@@ -64,7 +64,8 @@ export function callRoutes(app: FastifyInstance, ctx: Context): void {
         const other = people.get(otherIn(c));
         return {
           callId: c.id,
-          otherUser: other ? personView(other.id, other) : { id: null, name: DELETED_NAME },
+          // The app expects an id to be text, so someone who is gone has an empty one.
+          otherUser: other ? personView(other.id, other) : { id: "", name: DELETED_NAME },
           startedAt: c.connectedAt,
           durationSeconds: c.durationSeconds ?? 0,
         };

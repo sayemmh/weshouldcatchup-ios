@@ -175,7 +175,7 @@ describe("errors", () => {
 test("rate limits: per person where it matters, by the address Cloud Run adds", async () => {
   const world = await createWorld({ rateLimits: true });
   const hashes = [HASH];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 20; i++) {
     expect((await world.as("ana").post("/contacts/match", { hashes })).status).toBe(200);
   }
   const limited = await world.as("ana").post("/contacts/match", { hashes });

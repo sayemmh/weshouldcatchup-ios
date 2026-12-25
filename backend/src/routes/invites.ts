@@ -20,7 +20,8 @@ export const inviteUrl = (token: string): string => `${SITE}/invite/${token}`;
 
 /** Firestore accepts at most this many values in one "in" filter. */
 const IN_FILTER_LIMIT = 30;
-const MAX_CONTACTS = 1000;
+/** The app sends this many at a time. */
+const MAX_CONTACTS = 500;
 
 /** The only invite route without sign-in: what the web page shows before the app is installed. */
 export function publicInviteRoutes(app: FastifyInstance, ctx: Context): void {
@@ -103,7 +104,7 @@ export function inviteRoutes(app: FastifyInstance, ctx: Context): void {
         })
         .map((invite) => ({
           token: invite.id,
-          inviter: personView(invite.inviterId, inviters.get(invite.inviterId)),
+          inviterName: personView(invite.inviterId, inviters.get(invite.inviterId)).name,
           createdAt: invite.createdAt,
           expiresAt: invite.expiresAt,
         })),
@@ -133,7 +134,7 @@ export function inviteRoutes(app: FastifyInstance, ctx: Context): void {
           ["hashes"],
         ),
       },
-      ...schema.perPerson(10, "1 hour"),
+      ...schema.perPerson(20, "1 hour"),
     },
     async (request) => {
       const me = request.identity.uid;

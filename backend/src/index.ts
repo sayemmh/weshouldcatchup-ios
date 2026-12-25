@@ -14,6 +14,8 @@ import { FcmNotifier } from "./services/push.js";
 import { startTicker } from "./ticker.js";
 
 const TICK_EVERY_MS = 3 * SECOND;
+/** Cloud Run kills the process after 10 seconds. Unfinished timers stay due for the next one. */
+const SHUT_DOWN_WITHIN_MS = 8 * SECOND;
 
 const config = readConfig(process.env);
 const { credentialsPath } = config;
@@ -49,6 +51,10 @@ let stopping = false;
 async function shutDown(): Promise<void> {
   if (stopping) return;
   stopping = true;
+  setTimeout(() => {
+    app.log.warn("Shut down before everything had finished");
+    process.exit(1);
+  }, SHUT_DOWN_WITHIN_MS).unref();
   await Promise.all([ticker.stop(), app.close()]);
   await idle();
   process.exit(0);

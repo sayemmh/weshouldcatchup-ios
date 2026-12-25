@@ -101,6 +101,10 @@ export async function buildServer(options: ServerOptions): Promise<Server> {
     scope.addHook("onRequest", async (request) => {
       request.identity = await identify(options, request);
     });
+    // Every field of these routes' bodies is described in its schema, so no body is just empty.
+    scope.addHook("preValidation", async (request) => {
+      if (request.method === "POST") request.body ??= {};
+    });
     meRoutes(scope, ctx);
     aroundRoutes(scope, ctx);
     friendRoutes(scope, ctx);

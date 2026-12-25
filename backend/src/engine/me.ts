@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { transact, type Context } from "../context.js";
 import { notFound, unauthorized } from "../errors.js";
 import type { QuietRange } from "../domain/localTime.js";
@@ -6,7 +6,6 @@ import { Users, parseUser, type User } from "../store/model.js";
 import { getUser } from "../store/queries.js";
 import { closeOffer, endAround, liveCallOf } from "./transitions.js";
 import type { Identity } from "../services/auth.js";
-import { createHash } from "node:crypto";
 
 /** The app sends the SHA-256 of a number. We store and compare only this keyed hash of it. */
 export function phoneKeyFor(ctx: Context, phoneHash: string): string {
@@ -78,11 +77,18 @@ export async function setDeviceToken(ctx: Context, userId: string, token: string
   });
 }
 
-/** Signing out. Without a phone to reach them on, they cannot be around either. */
-export async function removeDeviceToken(ctx: Context, userId: string): Promise<void> {
+/**
+ * Signing out. Without a phone to reach them on, they cannot be around either. Signing out on an
+ * old phone changes nothing for the new one, so the app says which phone it is.
+ */
+export async function removeDeviceToken(
+  ctx: Context,
+  userId: string,
+  token?: string,
+): Promise<void> {
   await transact(ctx, async (unit) => {
     const user = await unit.get(Users, userId);
-    if (!user) return;
+    if (!user || (token && user.fcmToken && user.fcmToken !== token)) return;
     await endAround(unit, user, { mayNudge: false });
     if (user.holding) await closeOffer(unit, user.holding.offerId, "recipient_left");
     user.fcmToken = null;

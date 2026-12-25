@@ -108,7 +108,7 @@ describe("personal invites", () => {
     expect((await ben.get("/invites/incoming")).body.invites).toEqual([
       {
         token,
-        inviter: { id: "ana", name: "Ana" },
+        inviterName: "Ana",
         createdAt: toIso(START),
         expiresAt: toIso(START + 60 * DAY),
       },
@@ -162,9 +162,13 @@ describe("the reusable link", () => {
     const { catchupId } = asked.body;
     expect(await friendsOf(world, "ben")).toMatchObject({
       friends: [],
-      requests: [{ catchupId, user: { id: "ana", name: "Ana" }, direction: "outgoing" }],
+      requests: [], // only the person who was asked has something to answer
     });
     expect((await world.as("ben").post(`/friends/${catchupId}/talk`)).status).toBe(404);
+    expect((await friendsOf(world, "ana")).requests).toContainEqual({
+      catchupId,
+      user: { id: "ben", name: "Ben" },
+    });
     expect((await friendsOf(world, "ana")).requests).toHaveLength(2);
 
     // Ben cannot approve himself.
@@ -276,7 +280,7 @@ describe("removing and blocking", () => {
     await world.as("ben").post("/blocks/ana/remove");
     expect((await friendsOf(world, "ben")).friends).toEqual([]);
     expect((await world.as("ana").get("/blocks")).body.blocks).toEqual([
-      { user: { id: "ben", name: "Ben" }, blockedAt: toIso(START) },
+      { id: "ben", name: "Ben", blockedAt: toIso(START) },
     ]);
 
     // If he blocks her too, both have to lift it.

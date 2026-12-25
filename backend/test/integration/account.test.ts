@@ -86,6 +86,17 @@ describe("devices", () => {
     expect((await world.user("ben")).fcmToken).toBe("phone-ana");
   });
 
+  test("signing out on an old phone leaves the new one alone", async () => {
+    const world = await createWorld();
+    await world.people("ana");
+    await world.as("ana").post("/device-token", { token: "new-phone" });
+    await world.as("ana").post("/around/start", { durationMinutes: 60 });
+    await world.as("ana").post("/device-token/remove", { token: "phone-ana" });
+    expect(await world.user("ana")).toMatchObject({ fcmToken: "new-phone", around: {} });
+    await world.as("ana").post("/device-token/remove", { token: "new-phone" });
+    expect(await world.user("ana")).toMatchObject({ fcmToken: null, around: null });
+  });
+
   test("signing out ends being around and lets go of an open offer", async () => {
     const world = await createWorld();
     await world.people("ana", "ben", "cat");
@@ -143,7 +154,7 @@ describe("deleting an account", () => {
     expect(await world.user("ben")).toMatchObject({ currentCallId: null });
     expect(world.notifier.to("ben", "state_changed")).toMatchObject([{ callId, reason: "call_ended" }]);
     const history = (await world.as("ben").get("/calls/history")).body.calls;
-    expect(history).toMatchObject([{ callId, otherUser: { id: null, name: "Deleted account" } }]);
+    expect(history).toMatchObject([{ callId, otherUser: { id: "", name: "Deleted account" } }]);
     expect((await world.as("ben").get("/friends")).body.friends).toEqual([]);
 
     await world.run(5 * MINUTE);
