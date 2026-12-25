@@ -1,6 +1,6 @@
 # WSCU rebuild: decisions and spec
 
-This replaces `FABLE_BUILD_PLAN.md` as the source of truth. Decisions marked **Owner** came
+This is the source of truth. Decisions marked **Owner** came
 from the December 2026 product interview. Lines marked *Default* are engineering choices the
 owner has not ruled on; change them freely.
 

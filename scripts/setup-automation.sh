@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Run once, on your own Mac, signed in as yourself. Turns on:
+#   - tests on every change, with pictures of every screen
+#   - putting the server live when a change to it lands on main
+# Safe to run again: anything already done is skipped. Creates no key files.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+BRANCH=claude/exciting-johnson-1li7ih
+PROJECT_NUMBER=395053466295
+REGION=us-east1
+SERVICE=weshouldcatchup-api
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+
+say "1. Checking tools"
+for tool in gcloud gh git; do
+  command -v $tool >/dev/null || { echo "Install $tool first: brew install $([[ $tool == gcloud ]] && echo '--cask google-cloud-sdk' || echo $tool)"; exit 1; }
+done
+gcloud auth print-access-token >/dev/null 2>&1 || gcloud auth login
+gh auth status >/dev/null 2>&1 || gh auth login --scopes workflow
+# GitHub asks for this separately before anyone may add automation.
+gh api -i user 2>/dev/null | grep -i '^x-oauth-scopes:' | grep -q workflow || gh auth refresh -h github.com -s workflow
+[[ -z "$(git status --porcelain)" ]] || { echo "You have unsaved changes here. Commit or set them aside first."; exit 1; }
+
+REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+REPO_ID=$(gh api "repos/$REPO" -q .id)
+PROJECT=$(gcloud projects list --filter="projectNumber=$PROJECT_NUMBER" --format='value(projectId)')
+[[ -n "$PROJECT" ]] || { echo "This Google account can't see the app's project. Run: gcloud auth login"; exit 1; }
+echo "GitHub: $REPO    Google Cloud: $PROJECT"
+g() { gcloud "$@" --project "$PROJECT" --quiet; }
+
+say "2. Turning on Google Cloud services"
+g services enable run.googleapis.com artifactregistry.googleapis.com iamcredentials.googleapis.com \
+  sts.googleapis.com secretmanager.googleapis.com firestore.googleapis.com firebaserules.googleapis.com
+
+say "3. A place for server builds"
+g artifacts repositories describe wscu --location $REGION >/dev/null 2>&1 ||
+  g artifacts repositories create wscu --location $REGION --repository-format docker --description "WSCU server"
+
+say "4. The secret that scrambles phone numbers"
+RUNTIME=$(g run services describe $SERVICE --region $REGION --format='value(spec.template.spec.serviceAccountName)')
+RUNTIME=${RUNTIME:-$PROJECT_NUMBER-compute@developer.gserviceaccount.com}
+# Made here and never shown. Changing it later would unmatch everyone, so it's only made once.
+g secrets describe wscu-phone-hash-key >/dev/null 2>&1 ||
+  openssl rand -base64 48 | tr -d '\n' | g secrets create wscu-phone-hash-key --data-file=- --replication-policy automatic
+g secrets add-iam-policy-binding wscu-phone-hash-key --member "serviceAccount:$RUNTIME" \
+  --role roles/secretmanager.secretAccessor >/dev/null
+
+say "5. Letting GitHub deploy, from the main branch of this repository only"
+ACCOUNT="github-deploy@$PROJECT.iam.gserviceaccount.com"
+g iam service-accounts describe "$ACCOUNT" >/dev/null 2>&1 ||
+  g iam service-accounts create github-deploy --display-name "Deploys the server from GitHub"
+for role in roles/run.developer roles/datastore.indexAdmin roles/firebaserules.admin roles/serviceusage.serviceUsageConsumer; do
+  for attempt in 1 2 3 4 5; do  # A new account takes a few seconds to exist everywhere.
+    g projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$ACCOUNT" --role $role --condition None >/dev/null 2>&1 && break
+    [[ $attempt == 5 ]] && { echo "Couldn't grant $role"; exit 1; }
+    sleep 5
+  done
+done
+g artifacts repositories add-iam-policy-binding wscu --location $REGION \
+  --member "serviceAccount:$ACCOUNT" --role roles/artifactregistry.writer >/dev/null
+g iam service-accounts add-iam-policy-binding "$RUNTIME" \
+  --member "serviceAccount:$ACCOUNT" --role roles/iam.serviceAccountUser >/dev/null
+
+g iam workload-identity-pools describe github --location global >/dev/null 2>&1 ||
+  g iam workload-identity-pools create github --location global --display-name GitHub
+CONDITION="assertion.repository_id=='$REPO_ID' && assertion.ref=='refs/heads/main'"
+MAPPING="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id"
+if g iam workload-identity-pools providers describe wscu --workload-identity-pool github --location global >/dev/null 2>&1; then
+  g iam workload-identity-pools providers update-oidc wscu --workload-identity-pool github --location global \
+    --attribute-mapping "$MAPPING" --attribute-condition "$CONDITION" >/dev/null
+else
+  g iam workload-identity-pools providers create-oidc wscu --workload-identity-pool github --location global \
+    --issuer-uri https://token.actions.githubusercontent.com \
+    --attribute-mapping "$MAPPING" --attribute-condition "$CONDITION"
+fi
+POOL="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github"
+g iam service-accounts add-iam-policy-binding "$ACCOUNT" --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/$POOL/attribute.repository_id/$REPO_ID" >/dev/null
+
+say "6. Telling GitHub where to deploy"
+gh variable set GCP_PROJECT --body "$PROJECT"
+gh variable set GCP_DEPLOY_ACCOUNT --body "$ACCOUNT"
+gh variable set GCP_IDENTITY_PROVIDER --body "$POOL/providers/wscu"
+
+say "7. Turning on the automation"
+START=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse HEAD)
+git fetch --quiet origin "$BRANCH"
+git switch --quiet "$BRANCH" 2>/dev/null || git switch --quiet --track "origin/$BRANCH"
+git merge --quiet --ff-only "origin/$BRANCH"
+mkdir -p .github/workflows
+cp ci/*.yml .github/workflows/
+git add .github/workflows
+if git diff --cached --quiet; then
+  echo "Already on."
+else
+  git commit --quiet -m "Turn on tests and deploys"
+  git push --quiet origin "$BRANCH"
+fi
+[[ "$START" == "$BRANCH" ]] || git switch --quiet "$START"
+
+say "Done. Nothing has been deployed: that happens when a server change lands on main."
+echo "Watch the tests: https://github.com/$REPO/actions"

@@ -1,0 +1,36 @@
+name: iOS
+
+# Builds the app on a Mac, walks every screen and keeps the pictures. Not on main: once the
+# repository is private, Mac minutes come out of a monthly allowance and count ten times.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["WeShouldCatchUp/**", "Shared/**", "WSCUWidgets/**", "WSCUUITests/**", "WSCUCore/Sources/**", "project.yml", "scripts/check-ios.sh", ".github/workflows/ios.yml"]
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: build/packages
+          key: packages-${{ hashFiles('project.yml') }}
+      - run: ./scripts/check-ios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check
+          path: |
+            build/check/*.log
+            build/check/screens
+          retention-days: 7

@@ -1,531 +1,57 @@
-# We Should Catch Up
+# We Should Catch Up (WSCU)
 
-A native iOS app that enables spontaneous voice conversations between people who've mutually agreed they want to catch up. Instead of scheduling calls, you tap "I'm Free" when you have a spare moment, and the app finds someone in your queue who's also available.
+You say how long you're around, friends you've both agreed to catch up with hear about it a few at a
+time, and the first one to tap is talking to you. Voice only, two people at a time, nothing to schedule.
 
-Voice only. 1-on-1. No scheduling. No calendar invites.
+What it does and why is in [docs/REBUILD.md](docs/REBUILD.md). App Store text is in
+[docs/APP_STORE.md](docs/APP_STORE.md).
 
-## Project Structure
+## What's here
 
-```
-WeShouldCatchUp/
-├── WeShouldCatchUp/          # iOS app (Swift / SwiftUI)
-│   ├── App/                  # App entry point, AppDelegate
-│   ├── Models/               # Data models (User, CatchUp, Call, QueueItem)
-│   ├── Views/                # SwiftUI views
-│   │   ├── Onboarding/       # Phone auth, notifications, display name
-│   │   ├── Main/             # Queue list + "I'm Free" button
-│   │   ├── Live/             # Waiting screen, incoming ping
-│   │   ├── Call/             # Voice call UI, call ended
-│   │   ├── Invite/           # Send/accept catch-up invites
-│   │   └── History/          # Past calls
-│   ├── ViewModels/           # Auth, Queue, Live, Call view models
-│   ├── Services/             # Auth, API, Agora, Push, DeepLink
-│   └── Utilities/            # Constants, Extensions
-│
-└── backend/                  # Node.js / Fastify backend
-    └── src/
-        ├── routes/           # API endpoints
-        ├── services/         # Rotation engine, Agora tokens, push, Firestore
-        ├── middleware/        # Firebase auth verification
-        └── types/            # TypeScript type definitions
-```
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| iOS App | Swift / SwiftUI (iOS 16+) |
-| Voice/RTC | Agora Voice SDK |
-| Push Notifications | APNs via Firebase Cloud Messaging |
-| Auth | Firebase Auth (phone number) |
-| Database | Firestore |
-| Backend | Node.js (Fastify) on Google Cloud Run |
-| Deep Links | Universal Links |
-
-## How It Works
-
-1. **Send a catch-up link** to a friend via text, DM, wherever
-2. **Flip on "I'm around"** while you walk, drive, or do the dishes — it's an on/off presence toggle with no timer. Close the app; it stays on until you tap Stop (availability is a server-side flag, so switching apps or locking the phone never turns it off)
-3. **The server keeps scanning your queue** — friends who are *also* around are always tried first (mutual-live); others get at most a couple of gentle pings with a long cooldown. Gentle mode ("only if a friend's already around") never pings anyone who isn't
-4. **If someone responds**, you're connected for a voice call right in the app — and afterwards you're back to "around" for the next friend
-5. **Forgot it was on?** After ~12 hours of no activity you get a soft "still around?" check-in; ignore it long enough and availability quietly pauses
-
----
-
-## Setup — What You Need To Do Next
-
-### 1. Create the Xcode Project
-
-The Swift source files are scaffolded, but you need to create the actual Xcode project to tie them together:
-
-1. Open Xcode → **File → New → Project**
-2. Choose **iOS → App**
-3. Settings:
-   - Product Name: `WeShouldCatchUp`
-   - Team: Your Apple Developer account
-   - Organization Identifier: `com.yourname` (e.g., `com.sayem`)
-   - Interface: **SwiftUI**
-   - Language: **Swift**
-   - Storage: **None**
-4. Save it inside the `WeShouldCatchUp/` directory (at the same level as the existing `WeShouldCatchUp/` folder with the Swift files)
-5. **Delete the auto-generated** `ContentView.swift` and `WeShouldCatchUpApp.swift` that Xcode creates
-6. **Drag all the existing folders** (`App/`, `Models/`, `Views/`, `ViewModels/`, `Services/`, `Utilities/`) into the Xcode project navigator
-7. Make sure "Copy items if needed" is **unchecked** (they're already in the right place)
-
-### 2. Set Up Firebase
-
-1. Go to [Firebase Console](https://console.firebase.google.com) → Create a new project
-2. Add an **iOS app** with your bundle identifier
-3. Download `GoogleService-Info.plist` and add it to your Xcode project
-4. Enable **Phone Authentication** in Firebase Console → Authentication → Sign-in method
-5. Create a **Firestore database** (production mode)
-6. Enable **Cloud Messaging** for push notifications
-7. Deploy the Firestore security rules from the spec
-
-### 3. Add iOS Dependencies (Swift Package Manager)
-
-In Xcode → File → Add Package Dependencies:
-
-- **Firebase iOS SDK**: `https://github.com/firebase/firebase-ios-sdk`
-  - Select: `FirebaseAuth`, `FirebaseFirestore`, `FirebaseMessaging`
-- **Agora RTC Engine**: `https://github.com/AgoraIO/AgoraRtcEngine_iOS`
-  - Select: `RtcBasic` (voice only, no video)
-
-### 4. Set Up Agora
-
-1. Create an account at [Agora Console](https://console.agora.io)
-2. Create a new project and enable **App Certificate**
-3. Copy the App ID and App Certificate
-4. Add the App ID to `Utilities/Constants.swift` → `agoraAppID`
-5. Add both to the backend `.env` file
-
-### 5. Configure Push Notifications
-
-1. In your Apple Developer account, create an **APNs Key** (or certificate)
-2. Upload the APNs key to Firebase Console → Project Settings → Cloud Messaging
-3. In Xcode, add the **Push Notifications** capability to your target
-4. Add the **Background Modes** capability and check **Remote notifications** and **Voice over IP**
-
-### 6. Set Up the Backend
-
-```bash
-cd backend
-cp .env.example .env
-# Fill in your Agora and Firebase credentials in .env
-
-npm install
-npm run dev    # Starts dev server on port 8080
-```
-
-### 7. Configure Universal Links (Deep Links)
-
-1. Add the **Associated Domains** capability in Xcode: `applinks:weshouldcatchup.app`
-2. Host an `apple-app-site-association` file on your domain
-3. Update `Constants.swift` with your actual domain
-
-### 8. Update Backend URL
-
-Once your backend is deployed (or running locally), update `Constants.swift`:
-
-```swift
-static let backendBaseURL = "https://your-cloud-run-url.run.app"
-```
-
-For local development, use your machine's IP: `http://192.168.x.x:8080`
-
----
-
-## Backend Deployment (Google Cloud Run)
-
-```bash
-cd backend
-
-# Build and deploy
-gcloud builds submit --tag gcr.io/YOUR_PROJECT_ID/we-should-catch-up-backend
-gcloud run deploy we-should-catch-up-backend \
-  --image gcr.io/YOUR_PROJECT_ID/we-should-catch-up-backend \
-  --platform managed \
-  --region us-east1 \
-  --min-instances 1 \
-  --max-instances 1 \
-  --allow-unauthenticated \
-  --set-env-vars "AGORA_APP_ID=xxx,AGORA_APP_CERTIFICATE=xxx,FIREBASE_PROJECT_ID=xxx"
-```
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/go-live` | Turn "I'm around" ON (`{interruptionMode: "normal"\|"gentle"}`); no expiry, starts rotation |
-| POST | `/cancel-live` | Turn availability off |
-| GET | `/me` | Self status (live state restore); touches activity anchor while around |
-| GET | `/presence-hint` | Aggregate "N friends were around this week" (no individual status leak) |
-| POST | `/accept-ping` | Accept a catch-up ping, get Agora tokens |
-| POST | `/join-call` | Around-user joins after their ping is accepted |
-| POST | `/end-call` | End a call; participants who were around resume around |
-| POST | `/create-catchup` | Create invite link |
-| GET | `/invite-info/:id` | Resolve inviter name for an invite link |
-| POST | `/accept-catchup` | Accept an invite (block-checked) |
-| POST | `/remove-catchup` | Remove from queue |
-| GET | `/my-queue` | Unified home list (active + caught-up + re-catch states) |
-| POST | `/reorder-queue` | Save custom queue order |
-| GET | `/caught-up` | Caught Up list (legacy; folded into /my-queue) |
-| POST | `/request-recatch` / `/accept-recatch` / `/decline-recatch` | Catch-up-again handshake |
-| GET | `/call-history` | Get past calls |
-| POST | `/update-profile` / `/update-fcm-token` / `/delete-account` | Profile lifecycle |
-| POST | `/report-user` | Report + mutual block |
-| GET | `/health` | Health check |
-
-The backend runs a self-healing sweeper (60s): reconstructs rotation loops after
-restarts/redeploys and drives the "still around?" soft check-in. Deploy with
-`--min-instances=1 --max-instances=1` — rotation state is in-memory by design.
-
-All endpoints except `/health` require a Firebase Auth token in the `Authorization: Bearer <token>` header.
-
-## Design System
-
-### Colors
-
-Canonical tokens live in code: `WeShouldCatchUp/Utilities/Constants.swift` (colors) and
-`WeShouldCatchUp/Utilities/Theme.swift` (type scale, spacing, radius, elevation). Refreshed in
-build 56 to an elevated, premium take on the warm identity — prefer the semantic aliases
-(`canvas`, `surface`, `hairline`, `accent`, `accentSoft`, `onAccent`) in new components.
-
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `primary` / `accent` | `#6B4A34` | Espresso — buttons, accents, brand color |
-| `primaryDark` | `#4F3625` | Dark espresso — pressed states |
-| `primaryLight` / `accentSoft` | `#F1E7DC` | Soft latte — badges, soft-fill buttons |
-| `background` / `canvas` | `#FBF8F4` | Warm canvas — main screen background |
-| `backgroundDark` | `#F3ECE3` | Oat milk — slightly darker depth |
-| `cardBackground` / `surface` | `#FFFFFF` | Cards, input fields |
-| `textPrimary` | `#221A13` | Dark roast — headings, body text |
-| `textSecondary` | `#5C4F44` | Medium roast — secondary labels |
-| `textTertiary` | `#9C8E82` | Light roast — placeholders, icons |
-| `border` / `hairline` | `#ECE4D9` | Hairline borders, dividers |
-| `destructive` | `#E5484D` | Errors, delete actions |
-| `success` | `#3FA972` | Success / live states |
-| `callBackground` | `#221A13` | Dark roast — voice call screen |
-
-Motion tokens live in `Utilities/Motion.swift` (canonical spring, press spring, fade) with a
-shared `PressableButtonStyle` and `Haptics` helper used app-wide.
-
-### Typography
-
-| Style | Font | Usage |
-|-------|------|-------|
-| Display / Headings | **Fraunces** (serif) | Screen titles, hero text |
-| Body / UI | **Inter** (sans-serif) | Buttons, labels, body copy |
-
-### Contrast Rules
-
-> **Never put light text on a light background.**
-
-- **White text** (`.white`) is only allowed on dark or primary-colored backgrounds (`primary`, `primaryDark`, `callBackground`).
-- Disabled/loading buttons use `primary.opacity(0.4–0.5)` — **not** `Color.gray.opacity(0.3)` — so white text stays readable.
-- On cream/white backgrounds, use `textPrimary`, `textSecondary`, or `textTertiary` for text.
-- `textTertiary` (`#9A9490`) is the lightest text allowed on light backgrounds — use only for placeholders and icons.
-
-### Layout
-
-| Token | Value |
-|-------|-------|
-| Horizontal padding | 24pt |
-| Section spacing | 32pt |
-| Corner radius | 12pt (cards), 8pt (small), 28pt (pill buttons) |
-| Button height | 56pt |
-| "I'm around" button | 140pt circle |
-
-## Key Design Decisions
-
-- **Sequential pinging, not broadcast**: When you go live, the app pings one person at a time (60s timeout each), starting with whoever you haven't talked to in the longest time. No group blasts.
-- **Voice only**: No video, no text, no feed. Voice fits the use case — you're catching up while doing something else.
-- **Zero-pressure notifications**: If you get pinged and you're busy, just ignore it. It quietly moves on to the next person. No missed call guilt.
-- **Presence, not sessions**: "I'm around" is an on/off server-side flag with no expiry — it survives app switches, locked phones, and force-quits, and only Stop (or an ignored 12h soft check-in) turns it off. The rotation loop re-scans the queue continuously, so friends who come around mid-walk still connect.
-
-## Out of Scope (v1)
-
-Video calls, text chat, group calls, Android, contact book sync, availability scheduling, read receipts, payments, social profiles.
-
----
-
-## Release Workflow
-
-Everything release-related is scripted so no Xcode GUI clicks are needed.
-
-### One-time dev machine setup
-
-```bash
-# SVG → PNG rendering for App Store screenshots
-brew install librsvg
-
-# GitHub CLI (only needed once, for repo creation)
-brew install gh
-```
-
-**Xcode Apple ID session** (one-time):
-
-Open Xcode → Settings → Accounts → sign in with your Apple Developer account. The upload script uses this session for both signing and uploading — no API keys or `.p8` files needed.
-
-**Git remote** (already configured on this machine):
-
-```
-origin  git@github.com:sayemmh/weshouldcatchup-ios.git  (push + fetch)
-```
-
-### Cutting a new TestFlight build
-
-```bash
-# 1. Bump the build number (edit both Debug and Release in project.pbxproj)
-#    CURRENT_PROJECT_VERSION = N+1
-
-# 2. Commit your changes
-git add -A
-git commit -m "…"
-git push origin main
-
-# 3. Archive, sign, export, and upload — one command
-./scripts/upload-testflight.sh
-```
-
-The script:
-
-1. Cleans + archives in Release configuration
-2. Exports a signed `.ipa` using automatic signing (fetches the distribution cert + provisioning profile via Xcode's Apple ID session)
-3. Uploads directly to App Store Connect in the same step
-
-Processing on Apple's side takes 5–15 min. Watch TestFlight in App Store Connect → Builds.
-
-**Dry-run** (skip upload, just build the IPA):
-
-```bash
-./scripts/upload-testflight.sh --dry
-```
-
-### Regenerating App Store screenshots
-
-The screenshots under `screenshots/0[1-5]_*.png` are rendered from `*.svg` mockups at 1284×2778 (the accepted 6.5" iPhone display size).
-
-```bash
-# Make sure librsvg is installed first (see setup above)
-
-# Create the fontconfig override so rsvg-convert can find Fraunces + Inter
-mkdir -p /tmp/wscu-fontconf
-cat > /tmp/wscu-fontconf/fonts.conf <<'EOF'
-<?xml version="1.0"?>
-<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
-<fontconfig>
-  <dir>__REPO_ROOT__/WeShouldCatchUp/Resources/Fonts</dir>
-  <include ignore_missing="yes">/opt/homebrew/etc/fonts/fonts.conf</include>
-  <cachedir>/tmp/wscu-fontconf/cache</cachedir>
-</fontconfig>
-EOF
-# Replace __REPO_ROOT__ with the absolute path to your repo checkout
-# e.g. /Users/sayemhoque/Documents/WeShouldCatchUp
-
-# Render all 5 screenshots
-cd screenshots
-for f in 01_main_queue 02_live_searching 03_incoming_ping 04_voice_call 05_call_ended; do
-  FONTCONFIG_FILE=/tmp/wscu-fontconf/fonts.conf \
-    rsvg-convert -w 1284 -h 2778 "${f}.svg" -o "${f}.png"
-done
-```
-
-Do **not** keep any PNGs at non-standard sizes in `screenshots/` — Apple's upload slot only accepts `1242×2688`, `2688×1242`, `1284×2778`, or `2778×1284`. Anything else gets rejected.
-
-### Commit message conventions
-
-Imperative mood, ~70 char subject, body explains the why. Examples from history:
-
-```
-Add 15s rotation cycles, rotation progress UI, and silent push updates
-Use Fraunces serif font consistently, swap filled icons for clean outlines
-Remove stale 1320x2868 screenshots, keep only App Store 6.5" size
-```
-
-No co-author trailers on commits to this repo.
-
----
-
-## App Store Connect — Submission Copy
-
-Copy-paste ready. Character counts are verified.
-
-### Previews and Screenshots
-
-- **6.5" Display**: drag all 5 PNGs from `screenshots/` (1284×2778). Apple uses these for every other iPhone size.
-- No App Previews (video) — leave empty, not required.
-- No iPad / Apple Watch — leave empty, not required.
-
-### Promotional Text (170 char max — editable without resubmission)
-
-```
-Tap "I'm Free" and we'll find a friend who's also around to talk right now. No scheduling, no pressure — just real voice conversations when the moment is right.
-```
-
-### Description (4,000 char max)
-
-```
-We Should Catch Up is for the friends you keep meaning to call but never do.
-
-Instead of scheduling, you tap "I'm Free" when you have a spare moment — on a walk, in the car, doing dishes — and the app pings one friend at a time from your queue. If they're around, you're instantly connected for a voice call. If not, it quietly moves on. No calendar invites, no missed-call guilt, no group texts.
-
-HOW IT WORKS
-
-• Invite a friend with a simple link. They install the app, and you land in each other's queues.
-• When you have a few free minutes, tap "I'm Free".
-• The app reaches out to one person from your queue at a time, starting with whoever you haven't caught up with in the longest.
-• If they're also free, the voice call starts immediately inside the app.
-• If nobody answers, you stay live for 10 minutes in case a friend pops in.
-
-WHAT MAKES IT DIFFERENT
-
-Voice only. One-on-one. No feeds, no likes, no read receipts, no video. The best conversations happen when two people just happen to be free at the same time. This app makes those moments easier to find.
-
-PERFECT FOR
-
-• Long-distance friends you've been meaning to call for months
-• College friends scattered across time zones
-• Family who always text but never call
-• The friend who's always "we should grab coffee soon"
-
-PRIVACY
-
-Your queue is private. Only you see who's in it, and only you decide when you're free. We don't sell your data, track your location, or show ads.
-```
-
-### Keywords (100 char max, comma-separated, no spaces after commas)
-
-```
-voice call,catch up,friends,phone call,keep in touch,reconnect,talk,call app,calling,chat
-```
-
-### Support URL
-
-```
-https://weshouldcatchup.app/support
-```
-
-> If that page doesn't exist yet, point it to the main marketing site: `https://weshouldcatchup.app/`
-
-### Marketing URL
-
-```
-https://weshouldcatchup.app/
-```
-
-### Version
-
-```
-1.0
-```
-
-### Copyright
-
-```
-© 2026 Sayem Hoque
-```
-
-### App Review Information
-
-**Sign-in required?** ✅ Yes (phone auth required)
-
-**Demo Account — configure a Firebase Test Phone Number before submitting:**
-
-1. Firebase Console → Authentication → Sign-in method → Phone → **Phone numbers for testing**
-2. Add: `+1 650-555-1234` with code `123456`
-3. Save. This lets reviewers sign in without a real SMS being sent.
-
-**User name field:**
-```
-+1 650-555-1234
-```
-
-**Password field:**
-```
-123456
-```
-
-**Contact Information:**
-
-| Field | Value |
+| Folder | What it is |
 |---|---|
-| First name | Sayem |
-| Last name | Hoque |
-| Phone number | *(your real number — reviewer may call if they hit a blocker)* |
-| Email | sayem@flexbone.ai |
+| `WSCUCore/` | Everything the app decides, with no screens. Tested on any computer |
+| `WeShouldCatchUp/` | The iPhone app: screens, voice, notifications, sign-in |
+| `WSCUWidgets/` | Lock Screen status and the Control Center button |
+| `Shared/` | Colours, type and the coffee cup, used by both of the above |
+| `WSCUUITests/` | Walks every screen in the simulator and takes pictures |
+| `backend/` | The server: matching, calls, invites, notifications |
+| `ci/` | The automation, copied to `.github/workflows` by the setup script |
 
-**Notes (4,000 char max):**
+## Turn on the automation (once)
 
-```
-Thank you for reviewing We Should Catch Up.
+On your Mac, signed in as yourself:
 
-SIGN-IN
-The app uses phone-number authentication via Firebase Auth. A Firebase Test Phone Number is configured so you can sign in without receiving a real SMS:
-
-  Phone: +1 650-555-1234
-  Code:  123456
-
-After signing in, you'll be asked for a display name. Enter anything (e.g. "Reviewer").
-
-TESTING THE CORE FLOW
-
-1. On the main screen, you'll see "YOUR QUEUE". New test accounts start with an empty queue — this is expected.
-
-2. Tap the "I'm Free" button at the bottom. The app enters live-waiting mode and shows "Looking for someone…". Because the test account has no friends in its queue, nothing will connect. After a short wait you can tap "Never mind" to return.
-
-3. To see a full end-to-end voice call, two test devices are needed. The app will send a push notification to a friend in the queue, they accept, and you're connected via Agora voice SDK. If you'd like us to provision a second test account for a reviewer's device, please email sayem@flexbone.ai and we'll add it within minutes.
-
-PERMISSIONS
-
-On first launch the app will request:
-- Notifications (required — used to tell a user they've been pinged)
-- Microphone (required — used during voice calls via Agora)
-
-Please allow both to fully exercise the app.
-
-FEATURES IN THIS BUILD
-- Phone auth sign-in and display-name onboarding
-- Queue of friends ordered by time since last call
-- Edit mode on the queue list: drag to reorder, swipe or tap minus to remove
-- "I'm Free" → sequential rotation through queue with 15-second ping cycles
-- Inbound ping handling with Accept / Not now
-- 1-on-1 voice calling via Agora SDK
-- Call-ended summary screen
-
-There are no in-app purchases, no ads, and no third-party data sharing beyond Firebase (auth/push) and Agora (voice transport). No content moderation is needed because the app is voice-only and 1-on-1 (no user-generated content is stored or broadcast).
-
-Thank you!
+```bash
+./scripts/setup-automation.sh
 ```
 
-**Attachment**: leave empty (none needed).
+It asks you to sign in to Google Cloud and GitHub, then sets up tests on every change and putting the
+server live when a server change lands on `main`. It makes no key files, deploys nothing itself, and is
+safe to run twice.
 
-### App Store Version Release
+## Work on it
 
-Recommended for v1.0 first submission:
+```bash
+./scripts/check-ios.sh       # Mac: build, walk every screen, save pictures to build/check/screens
+./scripts/check-backend.sh   # Node 22 and Java 21: every server check
+swift test --package-path WSCUCore
+./scripts/design-lint.sh     # screens stay on the design system
+```
 
-✅ **Manually release this version**
+To open the app in Xcode: `brew install xcodegen && xcodegen generate && open WeShouldCatchUp.xcodeproj`.
+Without `GoogleService-Info.plist` a debug build runs against a pretend server with pretend friends, so
+you can try every screen with no account. The Xcode project is generated from `project.yml`; change that
+file, never the project.
 
-Lets you flip the switch after approval, so you can announce on your own schedule and confirm the build is live before telling anyone.
+## Put a build on TestFlight
 
-### Fields to leave empty / untouched
+1. Download `GoogleService-Info.plist` from the Firebase console into `WeShouldCatchUp/`. Git ignores it.
+2. Raise `CURRENT_PROJECT_VERSION` in `project.yml` and commit.
+3. `./scripts/upload-testflight.sh` (add `--dry` to build without uploading).
 
-- App Clip — skip
-- iMessage App — skip
-- Game Center — skip
-- Routing App Coverage File — skip
-- App Previews (video) — skip
+## If the server goes wrong
 
-### Before tapping "Add for Review"
-
-- [ ] All 5 screenshots uploaded to 6.5" slot
-- [ ] Description, keywords, promotional text filled
-- [ ] Support URL reachable
-- [ ] Copyright filled
-- [ ] Firebase test phone number configured and verified working
-- [ ] Build 22 (or latest) uploaded, processed, and selected in the "Build" section
-- [ ] Export compliance answered on the selected build (HTTPS-only → "No" to custom encryption)
-- [ ] App Privacy questionnaire complete (separate section — covered under "App Privacy" in the left sidebar)
-- [ ] Age rating complete (under "App Information")
-- [ ] Pricing set (under "Pricing and Availability") — free
-
+A deploy starts the new version without users, checks it answers, then switches. If you need to go back
+afterwards, the end of the deploy log has the exact command. Everything that matters is stored in
+Firestore, so restarting or switching versions never loses a call or a timer.
