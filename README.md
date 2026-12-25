@@ -16,6 +16,7 @@ What it does and why is in [docs/REBUILD.md](docs/REBUILD.md). App Store text is
 | `Shared/` | Colours, type and the coffee cup, used by both of the above |
 | `WSCUUITests/` | Walks every screen in the simulator and takes pictures |
 | `backend/` | The server: matching, calls, invites, notifications |
+| `test-friend/` | The voice of a test friend who answers calls, for trying the app with one phone |
 | `ci/` | The automation, copied to `.github/workflows` by the setup script |
 
 ## Turn on the automation (once)
@@ -34,7 +35,7 @@ safe to run twice.
 
 ```bash
 ./scripts/check-ios.sh       # Mac: build, walk every screen, save pictures to build/check/screens
-./scripts/check-backend.sh   # Node 22 and Java 21: every server check
+./scripts/check-backend.sh   # Node 22, Python 3 and Java 21: every server check
 swift test --package-path WSCUCore
 ./scripts/design-lint.sh     # screens stay on the design system
 ```

@@ -29,10 +29,18 @@ if gcloud secrets describe wscu-owner-email --project "$PROJECT" >/dev/null 2>&1
   SECRETS+=,OWNER_EMAIL=wscu-owner-email:latest
 fi
 
+# The test friend, if its voice is live (see deploy-test-friend.sh).
+VARIABLES=()
+FRIEND=$(run services describe wscu-test-friend --format='value(status.url)' 2>/dev/null || true)
+if [[ -n "$FRIEND" ]] && gcloud secrets describe wscu-test-friend-link --project "$PROJECT" >/dev/null 2>&1; then
+  SECRETS+=,TEST_FRIEND_LINK=wscu-test-friend-link:latest
+  VARIABLES=(--update-env-vars "TEST_FRIEND_URL=$FRIEND")
+fi
+
 # One copy always running with its processor on: it sends the next offer every 15 seconds.
 run deploy "$SERVICE" --image "$IMAGE" --no-traffic --tag candidate \
   --min-instances 1 --max-instances 3 --no-cpu-throttling \
-  --update-secrets "$SECRETS"
+  --update-secrets "$SECRETS" ${VARIABLES[@]+"${VARIABLES[@]}"}
 
 CANDIDATE=$(run services describe "$SERVICE" --format=json | python3 -c '
 import json, sys

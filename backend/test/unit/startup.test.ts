@@ -21,6 +21,16 @@ describe("configuration", () => {
     expect(readConfig({ ...complete, ALLOW_ANONYMOUS_AUTH: "1" }).allowAnonymousAuth).toBe(false);
     expect(readConfig({ ...complete, ALLOW_ANONYMOUS_AUTH: "true" }).allowAnonymousAuth).toBe(true);
   });
+
+  test("turns the test friend on only with both its settings", () => {
+    const TEST_FRIEND_URL = "https://voice.example/";
+    expect(readConfig(complete).testFriend).toBeNull();
+    expect(readConfig({ ...complete, TEST_FRIEND_URL }).testFriend).toBeNull();
+    expect(readConfig({ ...complete, TEST_FRIEND_URL, TEST_FRIEND_LINK: "abc" }).testFriend).toEqual({
+      url: "https://voice.example",
+      linkToken: "abc",
+    });
+  });
 });
 
 describe("the ticker", () => {

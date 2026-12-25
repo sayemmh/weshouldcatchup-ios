@@ -15,6 +15,8 @@ in the same commit as any behaviour it describes.
 - **Widgets** (`WSCUWidgets/`): Live Activity and Control Center button. `Shared/` is compiled into both.
 - **Backend** (`backend/`): Fastify + TypeScript on Cloud Run (`us-east1`), Firestore, FCM, Agora tokens,
   Resend. All timers and limits live in Firestore, never in memory.
+- **Test friend** (`test-friend/`, `backend/src/engine/testFriend.ts`): always answers calls, for testing with
+  one phone and for App Review.
 - `project.yml` makes the Xcode project, Info.plists and entitlements. None of those are in git.
 - `Config.agoraAppID` must match the backend's `AGORA_APP_ID` or voice tokens are refused.
 

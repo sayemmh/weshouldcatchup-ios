@@ -152,6 +152,24 @@ If a push never arrives, the activity goes stale at the end time and asks the qu
   `DCCBB9`, muted text on milk `75604F`, muted text on espresso `CDB9A6`.
 - App icon: the cup from above, with a handle that reads as a speech-bubble tail.
 
+## Test friend
+
+Someone called "Test friend" who always answers, so one person with one phone can try everything.
+Added by opening its private link; the setup script prints it.
+
+- It approves everyone who opens its link, and is ready to talk again right after a call.
+- When you're around, it answers your offer after 3 seconds, joins the call, greets you, and plays back
+  what you say. It leaves when you do, or after about 3 minutes.
+- A minute after such a call it is around for 2 minutes, only for you, so you get a real "friend is
+  around" notification to answer. Answering that one does not lead to another.
+- Its notifications don't count toward your daily limit, and it can notify you more than once a day.
+  Quiet times and a limit of 0 still hold. Its own limits never stop it from hearing about you.
+- It takes one call at a time, like anyone.
+- `backend/src/engine/testFriend.ts` plays the phone. `test-friend/` is its voice: a separate service
+  with no secrets and no access, which gets a token for one call at a time. If the server restarts during
+  a call with it, that call ends.
+- It is off unless `TEST_FRIEND_URL` and `TEST_FRIEND_LINK` are both set.
+
 ## Code layout
 
 - `WSCUCore/`: Swift package with no Apple UI or Firebase. Models, API client, the app's state

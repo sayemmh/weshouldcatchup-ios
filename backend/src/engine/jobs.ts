@@ -19,6 +19,7 @@ import {
   toIso,
   toMs,
 } from "../domain/timing.js";
+import { TEST_FRIEND_ID } from "../domain/testFriend.js";
 import { randomUUID } from "node:crypto";
 import { Blocks, Calls, Offers, Pairs, Users, isLive, otherIn, type User } from "../store/model.js";
 import { blockId, blockedWith, getUser, getUsers, pairsOf } from "../store/queries.js";
@@ -205,7 +206,8 @@ async function offerTo(
       sender.around.offered.push(friend.id);
       sender.around.lastOfferAt = sentAt;
       friend.holding = { offerId: offer.id, fromId: sender.id, sentAt, closesAt };
-      friend.notified = afterNotifying(friend, sender.id, now);
+      // Trying things out with the test friend does not use up anyone's day.
+      if (sender.id !== TEST_FRIEND_ID) friend.notified = afterNotifying(friend, sender.id, now);
 
       unit.schedule("offer_close", offer.id, toMs(closesAt));
       unit.wake(sender);

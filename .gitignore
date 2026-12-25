@@ -45,3 +45,6 @@ agora_test.html
 
 # Build artifacts
 build/
+
+# Python
+__pycache__/

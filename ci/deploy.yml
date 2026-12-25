@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["backend/**", "scripts/deploy-backend.sh", ".github/workflows/deploy.yml"]
+    paths: ["backend/**", "test-friend/**", "scripts/deploy-*.sh", ".github/workflows/deploy.yml"]
 
 concurrency:
   group: deploy
@@ -33,6 +33,11 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v3
+      # Only a testing aid, so a problem here doesn't hold up the server.
+      - run: ./scripts/deploy-test-friend.sh
+        continue-on-error: true
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT }}
       - run: ./scripts/deploy-backend.sh
         env:
           PROJECT: ${{ vars.GCP_PROJECT }}

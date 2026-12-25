@@ -41,9 +41,11 @@ Text to paste into App Store Connect. Check every claim against the build you se
 
 > Sign in with the test number and code in the Sign-In fields. No real text message is sent. Enter any name.
 >
-> The account already has a friend called [test friend's name], who is a test service that answers calls. Choose a
-> time and tap "I'm around." Within about 15 seconds the friend answers and a voice call starts. Allow
-> the microphone when asked.
+> The account already has a friend called "Test friend", a test service that answers calls. Choose a time and
+> tap "I'm around." Within about 15 seconds it answers and a voice call starts. Allow the microphone when
+> asked. It greets you and plays back what you say.
+>
+> A minute after you hang up, it is around for you, so you can see that notification too.
 >
 > Notifications and contacts are optional. Tap "Not now" and everything still works.
 >
@@ -64,6 +66,7 @@ These must match `WeShouldCatchUp/Resources/PrivacyInfo.xcprivacy`.
 
 ## Before sending
 
+- [ ] The test account has opened the test friend's link, and its limit is the usual 4
 - [ ] The test login works on a real iPhone today, all the way through a call with the test friend
 - [ ] Someone reads the report emails, within a day
 - [ ] The Terms page says abuse isn't tolerated, and all three pages open

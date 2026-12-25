@@ -4,10 +4,10 @@ name: Backend
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["backend/**", "WSCUCore/**", "scripts/check-backend.sh", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "test-friend/**", "WSCUCore/**", "scripts/check-backend.sh", ".github/workflows/backend.yml"]
   push:
     branches: [main, "claude/**"]
-    paths: ["backend/**", "WSCUCore/**", "scripts/check-backend.sh", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "test-friend/**", "WSCUCore/**", "scripts/check-backend.sh", ".github/workflows/backend.yml"]
 
 concurrency:
   group: backend-${{ github.ref }}
@@ -41,3 +41,10 @@ jobs:
       # Several phones' real app code against the real server.
       - run: npm ci --no-audit --no-fund && npm run test:app
         working-directory: backend
+
+  test-friend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build test-friend # Runs its tests and starts Agora's engine.

@@ -9,6 +9,8 @@ export interface Config {
   resendApiKey: string | null;
   ownerEmail: string | null;
   allowAnonymousAuth: boolean;
+  /** Where the test friend's voice runs, and the token of the link that adds it. */
+  testFriend: { url: string; linkToken: string } | null;
 }
 
 /** Fails at startup, so a deploy with something missing never takes traffic. */
@@ -29,6 +31,10 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     resendApiKey: env.RESEND_API_KEY?.trim() || null,
     ownerEmail: env.OWNER_EMAIL?.trim() || null,
     allowAnonymousAuth: env.ALLOW_ANONYMOUS_AUTH === "true",
+    testFriend:
+      env.TEST_FRIEND_URL && env.TEST_FRIEND_LINK
+        ? { url: env.TEST_FRIEND_URL.trim().replace(/\/$/, ""), linkToken: env.TEST_FRIEND_LINK.trim() }
+        : null,
   };
   if (missing.length > 0) {
     throw new Error(`Missing environment variables: ${missing.join(", ")}`);

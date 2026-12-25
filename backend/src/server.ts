@@ -10,6 +10,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import type { Clock, Context } from "./context.js";
 import { scrub } from "./domain/text.js";
 import { tick } from "./engine/jobs.js";
+import { TestFriend, withTestFriend, type Wait } from "./engine/testFriend.js";
 import { AppError, notFound, unauthorized } from "./errors.js";
 import { aroundRoutes } from "./routes/around.js";
 import { callRoutes } from "./routes/calls.js";
@@ -21,6 +22,7 @@ import type { CallTokens } from "./services/agora.js";
 import type { AuthService, Identity } from "./services/auth.js";
 import type { EmailSender } from "./services/email.js";
 import { PushSender, type Notifier } from "./services/push.js";
+import type { Voice } from "./services/voice.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -41,6 +43,7 @@ export interface ServerOptions {
   allowAnonymousAuth?: boolean;
   rateLimits?: boolean;
   jobsAtOnce?: number;
+  testFriend?: { voice: Voice; linkToken: string; wait?: Wait } | null;
   log?: false | { level?: string; stream?: { write(line: string): void } };
 }
 
@@ -50,6 +53,8 @@ export interface Server {
   tick(now?: number): Promise<number>;
   /** Waits for pushes that are already on their way. */
   idle(): Promise<void>;
+  /** Only if it is turned on. */
+  testFriend: TestFriend | null;
 }
 
 const MAX_BODY_BYTES = 128 * 1024;
@@ -63,17 +68,25 @@ export async function buildServer(options: ServerOptions): Promise<Server> {
     trustProxy: (_address: string, hop: number) => hop === 0,
     ajv: { customOptions: { coerceTypes: false } },
   });
+  let testFriend: TestFriend | null = null;
+  const notifier = options.testFriend
+    ? withTestFriend(options.notifier, (push) => testFriend?.hear(push))
+    : options.notifier;
   const ctx: Context = {
     db: options.db,
     clock: options.clock ?? { now: () => Date.now() },
     auth: options.auth,
     tokens: options.tokens,
     email: options.email,
-    pushes: new PushSender(options.notifier, options.db, app.log),
+    pushes: new PushSender(notifier, options.db, app.log),
     log: app.log,
     phoneHashKey: options.phoneHashKey,
     ownerEmail: options.ownerEmail ?? null,
   };
+  if (options.testFriend) {
+    const { voice, linkToken, wait } = options.testFriend;
+    testFriend = new TestFriend(ctx, voice, linkToken, wait);
+  }
 
   // Many of our POST routes have no body, but the app still labels the request as JSON.
   const parseJson = app.getDefaultJsonParser("error", "error");
@@ -116,6 +129,7 @@ export async function buildServer(options: ServerOptions): Promise<Server> {
     app,
     tick: (now = ctx.clock.now()) => tick(ctx, now, options.jobsAtOnce),
     idle: () => ctx.pushes.idle(),
+    testFriend,
   };
 }
 

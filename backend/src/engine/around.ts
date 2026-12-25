@@ -7,7 +7,13 @@ import { Users, type User } from "../store/model.js";
 import type { Unit } from "../store/unit.js";
 import { endAround, liveCallOf, nameOf, showActivity } from "./transitions.js";
 
-export async function startAround(ctx: Context, userId: string, minutes: number): Promise<User> {
+/** `skip` lists friends who should not hear about this session. */
+export async function startAround(
+  ctx: Context,
+  userId: string,
+  minutes: number,
+  skip: string[] = [],
+): Promise<User> {
   return transact(ctx, async (unit) => {
     const user = await unit.get(Users, userId);
     if (!user) throw notFound();
@@ -26,7 +32,7 @@ export async function startAround(ctx: Context, userId: string, minutes: number)
       startedAt: unit.nowIso,
       endsAt,
       checkInExpiresAt: null,
-      offered: [],
+      offered: [...skip],
       open: [],
       lastOfferAt: null,
       missedPairIds: [],

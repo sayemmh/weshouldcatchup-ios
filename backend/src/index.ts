@@ -11,6 +11,7 @@ import { AgoraTokens } from "./services/agora.js";
 import { FirebaseAuth } from "./services/auth.js";
 import { NoEmail, ResendEmail } from "./services/email.js";
 import { FcmNotifier } from "./services/push.js";
+import { VoiceService } from "./services/voice.js";
 import { startTicker } from "./ticker.js";
 
 const TICK_EVERY_MS = 3 * SECOND;
@@ -25,7 +26,7 @@ const firebase = initializeApp({
   ...(config.firebaseProjectId ? { projectId: config.firebaseProjectId } : {}),
 });
 
-const { app, tick, idle } = await buildServer({
+const { app, tick, idle, testFriend } = await buildServer({
   db: getFirestore(firebase),
   auth: new FirebaseAuth(getAuth(firebase)),
   notifier: new FcmNotifier(getMessaging(firebase)),
@@ -34,6 +35,10 @@ const { app, tick, idle } = await buildServer({
   phoneHashKey: config.phoneHashKey,
   ownerEmail: config.ownerEmail,
   allowAnonymousAuth: config.allowAnonymousAuth,
+  testFriend: config.testFriend && {
+    voice: new VoiceService(config.testFriend.url, config.agoraAppId),
+    linkToken: config.testFriend.linkToken,
+  },
 });
 
 if (!config.resendApiKey || !config.ownerEmail) {
@@ -43,6 +48,10 @@ if (config.allowAnonymousAuth) app.log.warn("Anonymous sign-in is allowed");
 
 await app.listen({ port: config.port, host: "0.0.0.0" });
 const ticker = startTicker(() => tick(), TICK_EVERY_MS, app.log);
+
+testFriend
+  ?.start()
+  .catch((err: unknown) => app.log.error({ err }, "The test friend could not start"));
 
 // A stray rejection inside a library must not take down everyone's calls.
 process.on("unhandledRejection", (err) => app.log.error({ err }, "Unhandled rejection"));

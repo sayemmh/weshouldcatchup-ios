@@ -69,7 +69,19 @@ for name in AGORA_APP_ID AGORA_APP_CERTIFICATE; do
   [[ " $SETTINGS " == *" $name "* ]] || echo "Note: the server has no $name. The new version won't start without it."
 done
 
-say "6. Letting GitHub deploy, from the main branch of this repository only"
+say "6. A test friend who answers calls"
+FRIEND="wscu-test-friend@$PROJECT.iam.gserviceaccount.com"
+g iam service-accounts describe "$FRIEND" >/dev/null 2>&1 ||
+  g iam service-accounts create wscu-test-friend --display-name "The test friend's voice. Needs no access"
+g secrets describe wscu-test-friend-link >/dev/null 2>&1 ||
+  openssl rand -hex 11 | tr -d '\n' | g secrets create wscu-test-friend-link --data-file=- --replication-policy automatic
+g secrets add-iam-policy-binding wscu-test-friend-link --member "serviceAccount:$RUNTIME" \
+  --role roles/secretmanager.secretAccessor >/dev/null
+SECRET_NAMES+=(wscu-test-friend-link)
+# So the server can ask it to join a call.
+g projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$RUNTIME" --role roles/run.invoker --condition None >/dev/null
+
+say "7. Letting GitHub deploy, from the main branch of this repository only"
 ACCOUNT="github-deploy@$PROJECT.iam.gserviceaccount.com"
 g iam service-accounts describe "$ACCOUNT" >/dev/null 2>&1 ||
   g iam service-accounts create github-deploy --display-name "Deploys the server from GitHub"
@@ -86,8 +98,14 @@ for name in "${SECRET_NAMES[@]}"; do
 done
 g artifacts repositories add-iam-policy-binding wscu --location $REGION \
   --member "serviceAccount:$ACCOUNT" --role roles/artifactregistry.writer >/dev/null
-g iam service-accounts add-iam-policy-binding "$RUNTIME" \
-  --member "serviceAccount:$ACCOUNT" --role roles/iam.serviceAccountUser >/dev/null
+for runs_as in "$RUNTIME" "$FRIEND"; do
+  for attempt in 1 2 3 4 5; do
+    g iam service-accounts add-iam-policy-binding "$runs_as" \
+      --member "serviceAccount:$ACCOUNT" --role roles/iam.serviceAccountUser >/dev/null 2>&1 && break
+    [[ $attempt == 5 ]] && { echo "Couldn't let GitHub deploy as $runs_as"; exit 1; }
+    sleep 5
+  done
+done
 
 g iam workload-identity-pools describe github --location global >/dev/null 2>&1 ||
   g iam workload-identity-pools create github --location global --display-name GitHub
@@ -105,12 +123,12 @@ POOL="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github"
 g iam service-accounts add-iam-policy-binding "$ACCOUNT" --role roles/iam.workloadIdentityUser \
   --member "principalSet://iam.googleapis.com/$POOL/attribute.repository_id/$REPO_ID" >/dev/null
 
-say "7. Telling GitHub where to deploy"
+say "8. Telling GitHub where to deploy"
 gh variable set GCP_PROJECT --body "$PROJECT"
 gh variable set GCP_DEPLOY_ACCOUNT --body "$ACCOUNT"
 gh variable set GCP_IDENTITY_PROVIDER --body "$POOL/providers/wscu"
 
-say "8. Turning on the automation"
+say "9. Turning on the automation"
 START=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse HEAD)
 git fetch --quiet origin "$BRANCH"
 git switch --quiet "$BRANCH" 2>/dev/null || git switch --quiet --track "origin/$BRANCH"
@@ -127,4 +145,6 @@ fi
 [[ "$START" == "$BRANCH" ]] || git switch --quiet "$START"
 
 say "Done. Nothing has been deployed: that happens when a server change lands on main."
+echo "Once it is live, open this on your iPhone to add the test friend. Keep the link to yourself:"
+echo "  https://weshouldcatchup.app/invite/$(g secrets versions access latest --secret wscu-test-friend-link)"
 echo "Watch the tests: https://github.com/$REPO/actions"

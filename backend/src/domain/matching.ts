@@ -1,3 +1,4 @@
+import { TEST_FRIEND_ID } from "./testFriend.js";
 import type { Around, Notified, Pair, User } from "../store/model.js";
 import { isQuiet, localTime, nextLocalMidnight, quietEndsAt } from "./localTime.js";
 import {
@@ -131,7 +132,7 @@ export function friendObstacles(sender: User, friend: User | null, now: number):
   if (friend.holding && toMs(friend.holding.closesAt) > now) {
     obstacles.push({ reason: "has_offer", until: toMs(friend.holding.closesAt) });
   }
-  if (isAround(friend, now)) return obstacles;
+  if (isAround(friend, now) || friend.id === TEST_FRIEND_ID) return obstacles;
 
   // Rule 4 protects people who have not said they are around.
   const today = notifiedToday(friend, now);
