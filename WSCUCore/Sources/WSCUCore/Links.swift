@@ -42,13 +42,13 @@ public enum PushEvent: Equatable, Sendable {
         switch payload["type"] {
         case "offer":
             guard let id = payload["offerId"] else { return nil }
-            self = .offer(offerId: id, from: Person(id: payload["fromUserId"] ?? "", name: payload["fromName"] ?? "A friend"))
+            self = .offer(offerId: id, from: Person(id: payload["fromId"] ?? "", name: payload["fromName"] ?? "A friend"))
         case "offer_closed":
             guard let id = payload["offerId"] else { return nil }
             self = .offerClosed(offerId: id)
         case "call_ready":
             guard let id = payload["callId"] else { return nil }
-            self = .callReady(callId: id, from: Person(id: payload["fromUserId"] ?? "", name: payload["fromName"] ?? "A friend"))
+            self = .callReady(callId: id, from: Person(id: payload["fromId"] ?? "", name: payload["fromName"] ?? "A friend"))
         case "check_in": self = .checkIn
         case "invite_accepted", "friend_request": self = .friendsChanged
         case "just_missed": self = .justMissed

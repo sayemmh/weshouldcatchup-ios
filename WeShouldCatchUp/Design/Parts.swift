@@ -1,0 +1,220 @@
+import Accessibility
+import SwiftUI
+import WSCUCore
+
+/// Numbers used everywhere, so screens line up.
+enum Layout {
+    static let side: CGFloat = 28
+    static let bottom: CGFloat = 20
+    static let buttonHeight: CGFloat = 60
+}
+
+// MARK: Buttons
+
+/// The one main thing on a screen.
+struct MainButton: ButtonStyle {
+    var isWorking = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .type(.button)
+            .opacity(isWorking ? 0 : 1)
+            .overlay { if isWorking { ProgressView().tint(Palette.onFill) } }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: Layout.buttonHeight)
+            .foregroundStyle(Palette.onFill)
+            .background(Palette.fill, in: .capsule)
+            .opacity(isEnabled ? 1 : 0.4)
+            .pressed(configuration.isPressed)
+    }
+}
+
+/// The other choice beside a main button.
+struct OutlineButton: ButtonStyle {
+    var minHeight: CGFloat = Layout.buttonHeight
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .type(.button)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: minHeight)
+            .foregroundStyle(Palette.ink)
+            .contentShape(.capsule)
+            .overlay { Capsule().strokeBorder(Palette.outline, lineWidth: 1) }
+            .pressed(configuration.isPressed)
+    }
+}
+
+/// A small button at the end of a row.
+struct RowButton: ButtonStyle {
+    var isMain = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .type(.smallButton)
+            .padding(.horizontal, 20)
+            .frame(minHeight: 44)
+            .foregroundStyle(isMain ? Palette.onFill : Palette.ink)
+            .background(isMain ? Palette.fill : .clear, in: .capsule)
+            .contentShape(.capsule)
+            .overlay { if !isMain { Capsule().strokeBorder(Palette.outline, lineWidth: 1) } }
+            .fixedSize()
+            .pressed(configuration.isPressed)
+    }
+}
+
+/// Words that can be tapped.
+struct PlainButton: ButtonStyle {
+    var color = Palette.ink
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .type(.button)
+            .foregroundStyle(color)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+            .opacity(configuration.isPressed ? 0.5 : 1)
+    }
+}
+
+private struct Pressed: ViewModifier {
+    var isPressed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(isPressed ? 0.85 : 1)
+            .animation(.snappy(duration: 0.18), value: isPressed)
+    }
+}
+
+extension View {
+    fileprivate func pressed(_ isPressed: Bool) -> some View { modifier(Pressed(isPressed: isPressed)) }
+}
+
+// MARK: Layout
+
+/// Content that scrolls only when it has to, over buttons that stay by the thumb.
+struct Page<Content: View, Actions: View>: View {
+    var alignment: Alignment = .top
+    @ViewBuilder var content: Content
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        GeometryReader { screen in
+            ScrollView {
+                content
+                    .padding(.horizontal, Layout.side)
+                    .frame(maxWidth: .infinity, minHeight: screen.size.height, alignment: alignment)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 12) { actions }
+                .padding(.horizontal, Layout.side)
+                .padding(.top, 12)
+                .padding(.bottom, Layout.bottom)
+                .background(Palette.page)
+        }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.page.ignoresSafeArea())
+    }
+}
+
+/// A hairline-topped line with something at the end.
+struct Row<Main: View, End: View>: View {
+    @ViewBuilder var main: Main
+    @ViewBuilder var end: End
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(Palette.line).frame(height: 1)
+            HStack(spacing: 12) {
+                main.frame(maxWidth: .infinity, alignment: .leading)
+                end
+            }
+            .padding(.vertical, 12)
+            .frame(minHeight: 72)
+        }
+    }
+}
+
+struct TitleAndDetail: View {
+    var title: String
+    var detail: String?
+    var style: TextStyle = .person
+    var hasDot = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                if hasDot { Circle().fill(Palette.accent).frame(width: 12, height: 12).accessibilityHidden(true) }
+                Text(title).type(style)
+            }
+            if let detail { Text(detail).type(.small).foregroundStyle(Palette.muted) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A sheet's title with Done beside it.
+struct SheetTitle: View {
+    var text: String
+    @Environment(\.dismiss) private var dismiss
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) { title; Spacer(minLength: 16); done }
+            VStack(alignment: .leading) { done; title }
+        }
+        .padding(.top, 28)
+        .padding(.bottom, 16)
+    }
+
+    private var title: some View { Text(text).type(.title).accessibilityAddTraits(.isHeader) }
+    private var done: some View { Button("Done") { dismiss() }.buttonStyle(PlainButton()) }
+}
+
+/// A short message that shows itself out.
+struct NoticeBar: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        VStack {
+            if let notice = store.notice {
+                Text(notice.text)
+                    .type(.small)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 14)
+                    .foregroundStyle(Palette.onFill)
+                    .background(Palette.fill, in: .rect(cornerRadius: 24))
+                    .padding(.horizontal, Layout.side)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .onTapGesture { store.notice = nil }
+                    .accessibilityAddTraits(.isStaticText)
+                    .task(id: notice.id) {
+                        AccessibilityNotification.Announcement(notice.text).post()
+                        try? await Task.sleep(for: .seconds(5))
+                        if store.notice?.id == notice.id { store.notice = nil }
+                    }
+            }
+            Spacer(minLength: 0)
+        }
+        .animation(.snappy, value: store.notice)
+    }
+}
+
+extension AppStore.Call.Stage {
+    var isTalking: Bool { if case .talking = self { true } else { false } }
+}

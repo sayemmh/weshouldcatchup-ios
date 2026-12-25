@@ -128,7 +128,7 @@ import Testing
     }
 
     @Test func readsNotifications() {
-        #expect(PushEvent(payload: ["type": "offer", "offerId": "o1", "fromUserId": "m", "fromName": "Maya"]) == .offer(offerId: "o1", from: Person(id: "m", name: "Maya")))
+        #expect(PushEvent(payload: ["type": "offer", "offerId": "o1", "fromId": "m", "fromName": "Maya"]) == .offer(offerId: "o1", from: Person(id: "m", name: "Maya")))
         #expect(PushEvent(payload: ["type": "offer"]) == nil)
         #expect(PushEvent(payload: ["type": "check_in"]) == .checkIn)
         #expect(PushEvent(payload: ["type": "something_new"]) == nil)

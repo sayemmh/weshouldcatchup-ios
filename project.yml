@@ -2,43 +2,49 @@ name: WeShouldCatchUp
 options:
   bundleIdPrefix: com.sayem
   deploymentTarget:
-    iOS: "16.0"
-  xcodeVersion: "16.2"
-  generateEmptyDirectories: true
+    iOS: "18.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    CURRENT_PROJECT_VERSION: 59
+    MARKETING_VERSION: "1.0"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: 345UAJF999
+    TARGETED_DEVICE_FAMILY: "1"
+    SWIFT_EMIT_LOC_STRINGS: true
+    ENABLE_USER_SCRIPT_SANDBOXING: true
 
 packages:
+  WSCUCore:
+    path: WSCUCore
   FirebaseSDK:
     url: https://github.com/firebase/firebase-ios-sdk
-    version: "11.6.0"
+    exactVersion: "11.6.0"
   AgoraRtcEngine:
     url: https://github.com/AgoraIO/AgoraRtcEngine_iOS
-    version: "4.5.0"
+    exactVersion: "4.5.0"
 
 targets:
   WeShouldCatchUp:
     type: application
     platform: iOS
     sources:
-      - WeShouldCatchUp
+      - path: WeShouldCatchUp
+      - path: Shared
     settings:
       base:
-        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: true
-        INFOPLIST_KEY_UILaunchScreen_Generation: true
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
-        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_CFBundleDisplayName: "WSCU"
-        SWIFT_EMIT_LOC_STRINGS: true
-        GENERATE_INFOPLIST_FILE: true
-        CURRENT_PROJECT_VERSION: 58
-        MARKETING_VERSION: "1.0"
         PRODUCT_BUNDLE_IDENTIFIER: com.sayem.WeShouldCatchUp
-        CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: 345UAJF999
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Firebase needs this to find its categories.
+        OTHER_LDFLAGS: "$(inherited) -ObjC"
     dependencies:
+      - target: WSCUWidgets
+      - package: WSCUCore
       - package: FirebaseSDK
         product: FirebaseAuth
-      - package: FirebaseSDK
-        product: FirebaseFirestore
       - package: FirebaseSDK
         product: FirebaseMessaging
       - package: AgoraRtcEngine
@@ -53,21 +59,80 @@ targets:
     info:
       path: WeShouldCatchUp/Info.plist
       properties:
+        CFBundleDisplayName: WSCU
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchMilk
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSSupportsLiveActivities: true
         UIBackgroundModes:
+          - audio
           - remote-notification
-          - voip
-        NSMicrophoneUsageDescription: "We need microphone access for voice calls with your catch-up connections."
-        NSCameraUsageDescription: "Camera access is included by the voice SDK but is not used by this app."
-        NSLocalNetworkUsageDescription: "Local network access is used to optimize voice call quality."
+        NSMicrophoneUsageDescription: "So your friend can hear you when you're talking."
+        NSContactsUsageDescription: "To show which of your contacts are already here. Names stay on your phone, and numbers are scrambled before they're checked."
+        NSCameraUsageDescription: "The voice service includes camera code, but WSCU never uses your camera."
         CFBundleURLTypes:
           - CFBundleURLSchemes:
               - "app-1-395053466295-ios-ff7c07b4d0594750418332"
         UIAppFonts:
-          - Fraunces-Regular.ttf
-          - Fraunces-Medium.ttf
-          - Fraunces-SemiBold.ttf
-          - Fraunces-Bold.ttf
-          - Inter-Regular.ttf
-          - Inter-Medium.ttf
-          - Inter-SemiBold.ttf
+          - InterTight-Regular.ttf
+          - InterTight-Medium.ttf
+          - InterTight-SemiBold.ttf
+
+  WSCUWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: WSCUWidgets
+      - path: Shared
+      - path: WeShouldCatchUp/Resources/Fonts
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sayem.WeShouldCatchUp.Widgets
+        SKIP_INSTALL: true
+        APPLICATION_EXTENSION_API_ONLY: true
+    dependencies:
+      - package: WSCUCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: WSCUWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: WSCU
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        UIAppFonts:
+          - InterTight-Regular.ttf
+          - InterTight-Medium.ttf
+          - InterTight-SemiBold.ttf
+
+  WSCUUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: WSCUUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sayem.WeShouldCatchUp.UITests
+        GENERATE_INFOPLIST_FILE: true
+    dependencies:
+      - target: WeShouldCatchUp
+
+schemes:
+  WeShouldCatchUp:
+    build:
+      targets:
+        WeShouldCatchUp: all
+        WSCUUITests: [test]
+    test:
+      targets:
+        - WSCUUITests
+      gatherCoverageData: false
+    archive:
+      config: Release

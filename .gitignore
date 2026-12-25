@@ -1,5 +1,8 @@
-# Xcode
-*.xcodeproj/xcuserdata/
+# Xcode. The project, Info.plists and entitlements are generated from project.yml
+*.xcodeproj/
+WeShouldCatchUp/Info.plist
+WeShouldCatchUp/WeShouldCatchUp.entitlements
+WSCUWidgets/Info.plist
 *.xcworkspace/xcuserdata/
 *.pbxuser
 *.mode1v3

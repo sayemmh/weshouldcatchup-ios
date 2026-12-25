@@ -35,6 +35,11 @@ fi
 mkdir -p "$BUILD_DIR"
 rm -rf "$ARCHIVE_PATH" "$EXPORT_PATH"
 
+xcodegen generate --quiet
+
+# Without this file the app cannot sign anyone in.
+[[ -f WeShouldCatchUp/GoogleService-Info.plist ]] || { echo "Missing WeShouldCatchUp/GoogleService-Info.plist (Firebase console > Project settings > iOS app)."; exit 1; }
+
 echo "📦 Archiving $SCHEME ($CONFIG)…"
 xcodebuild \
     -project "$PROJECT" \
