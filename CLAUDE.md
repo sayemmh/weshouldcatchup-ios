@@ -38,6 +38,7 @@ in the same commit as any behaviour it describes.
 ## Check, release, deploy
 - `./scripts/check-ios.sh` (Mac), `./scripts/check-backend.sh`, `swift test --package-path WSCUCore`.
 - Debug builds take `-demo -demoScreen intro|name|home|empty|offer -demoFast`: no account or network.
-- TestFlight: raise `CURRENT_PROJECT_VERSION` in `project.yml`, commit, `./scripts/upload-testflight.sh`.
+- TestFlight: raise `CURRENT_PROJECT_VERSION` in `project.yml` and push to a `claude/` branch. GitHub builds and
+  sends it (`ci/testflight.yml`); the owner has no Xcode.
 - The backend deploys from `main` through GitHub Actions (`ci/deploy.yml`, turned on by
   `scripts/setup-automation.sh`). Workflows are edited in `ci/`, then copied to `.github/workflows/`.

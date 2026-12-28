@@ -28,15 +28,16 @@ What it does and why is in [docs/REBUILD.md](docs/REBUILD.md). App Store text is
 
 ## Turn on the automation (once)
 
-On your Mac, signed in as yourself:
+Nothing needs installing. Open [Google Cloud Shell](https://shell.cloud.google.com), signed in to Google as
+the owner of the app's project, and paste:
 
 ```bash
-./scripts/setup-automation.sh
+git clone -b claude/exciting-johnson-1li7ih https://github.com/sayemmh/weshouldcatchup-ios && cd weshouldcatchup-ios && ./scripts/setup-automation.sh
 ```
 
-It asks you to sign in to Google Cloud and GitHub, then sets up tests on every change and putting the
-server live when a server change lands on `main`. It makes no key files, deploys nothing itself, and is
-safe to run twice.
+It asks you to sign in to GitHub and for a key from App Store Connect. Then GitHub's Macs test every change,
+the server goes live when a server change lands on `main`, and builds go to TestFlight. It deploys nothing
+itself and is safe to run twice.
 
 ## Work on it
 
@@ -54,9 +55,11 @@ file, never the project.
 
 ## Put a build on TestFlight
 
-1. Download `GoogleService-Info.plist` from the Firebase console into `WeShouldCatchUp/`. Git ignores it.
-2. Raise `CURRENT_PROJECT_VERSION` in `project.yml` and commit.
-3. `./scripts/upload-testflight.sh` (add `--dry` to build without uploading).
+Raise `CURRENT_PROJECT_VERSION` in `project.yml`, commit and push to a `claude/` branch. A Mac at GitHub builds,
+signs and sends it. From `main`, start it by hand: Actions > TestFlight > Run workflow.
+
+To do it on your own Mac instead, download `GoogleService-Info.plist` from the Firebase console into
+`WeShouldCatchUp/` (Git ignores it) and run `./scripts/upload-testflight.sh`.
 
 ## If the server goes wrong
 
