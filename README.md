@@ -19,6 +19,13 @@ What it does and why is in [docs/REBUILD.md](docs/REBUILD.md). App Store text is
 | `test-friend/` | The voice of a test friend who answers calls, for trying the app with one phone |
 | `ci/` | The automation, copied to `.github/workflows` by the setup script |
 
+## On a new Mac
+
+```bash
+./scripts/new-mac.sh   # tools, website, Xcode's simulator, then opens the app
+./scripts/run-ios.sh   # after that: build and open the app, with pretend friends
+```
+
 ## Turn on the automation (once)
 
 On your Mac, signed in as yourself:

@@ -14,13 +14,18 @@ say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 say "1. Checking tools"
 for tool in gcloud gh git; do
-  command -v $tool >/dev/null || { echo "Install $tool first: brew install $([[ $tool == gcloud ]] && echo '--cask google-cloud-sdk' || echo $tool)"; exit 1; }
+  command -v $tool >/dev/null || { echo "Install $tool first: brew install $([[ $tool == gcloud ]] && echo '--cask gcloud-cli' || echo $tool)"; exit 1; }
 done
 gcloud auth print-access-token >/dev/null 2>&1 || gcloud auth login
 gh auth status >/dev/null 2>&1 || gh auth login --scopes workflow
 # GitHub asks for this separately before anyone may add automation.
 SCOPES=$(gh api -i user 2>/dev/null | grep -i '^x-oauth-scopes:' || true)
 [[ "$SCOPES" == *workflow* ]] || gh auth refresh -h github.com -s workflow
+# A new Mac doesn't know who you are yet. GitHub's own address for you keeps your email private.
+git config user.email >/dev/null || {
+  git config user.name "$(gh api user -q .login)"
+  git config user.email "$(gh api user -q '"\(.id)+\(.login)@users.noreply.github.com"')"
+}
 [[ -z "$(git status --porcelain)" ]] || { echo "You have unsaved changes here. Commit or set them aside first."; exit 1; }
 
 REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
