@@ -14,6 +14,7 @@ import XCTest
     }
 
     private func picture(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.6) // Let things stop moving.
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
@@ -60,6 +61,8 @@ import XCTest
         phone.tap()
         phone.typeText("4045550142")
         picture("03 Phone")
+        XCTAssertEqual(phone.value as? String, "(404) 555-0142")
+        XCTAssertTrue(app.buttons["Text me a code"].isEnabled)
         tap("Text me a code")
         let code = app.textFields["code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
@@ -181,6 +184,9 @@ import XCTest
         see("Maya is around")
         picture("60 Home, large text, dark")
         XCTAssertTrue(app.buttons["I'm around"].isHittable)
+        tap("I'm around")
+        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 8))
+        picture("63 Around, large text, dark")
         launch("offer", extra: huge)
         see("Maya's around")
         picture("61 Offer, large text, dark")
@@ -188,6 +194,13 @@ import XCTest
         launch("intro", extra: huge)
         picture("62 Intro, large text, dark")
         XCTAssertTrue(app.buttons["Get started"].isHittable)
+        tap("Get started")
+        tap("Set it up")
+        let phone = app.textFields["phone"]
+        XCTAssertTrue(phone.waitForExistence(timeout: 5))
+        phone.tap()
+        picture("64 Phone, large text, dark")
+        XCTAssertTrue(phone.isHittable)
         XCUIDevice.shared.appearance = .light
     }
 }

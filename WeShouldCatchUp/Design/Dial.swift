@@ -49,14 +49,16 @@ struct TimeDialView: View {
                 Cup(handle: 38, hasSaucer: false).frame(width: side * 0.78, height: side * 0.78)
                 VStack(spacing: 6) {
                     Text(phrases.duration(minutes: dial.minutes))
-                        .font(.custom("InterTight-Medium", size: side * 0.122))
+                        .font(.custom("InterTight-Medium", fixedSize: side * 0.122))
                         .tracking(-1)
                         .contentTransition(.numericText(value: Double(dial.minutes)))
                     Text(detail).font(.custom("InterTight-Regular", size: side * 0.05)).foregroundStyle(Palette.onCoffee)
                 }
                 .foregroundStyle(.white)
-                .frame(width: side * 0.48)
+                .frame(width: side * 0.5)
+                .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // The cup doesn't grow, so words in it can't much.
             }
             .frame(width: side, height: side)
             .contentShape(.circle)

@@ -54,7 +54,7 @@ struct PickedContact: Identifiable, Equatable {
 }
 
 /// Apple's contact list. Presented directly, because it comes up blank inside a SwiftUI sheet.
-@MainActor final class ContactPicker: NSObject, CNContactPickerDelegate {
+@MainActor final class ContactPicker: NSObject, @preconcurrency CNContactPickerDelegate {
     private static var current: ContactPicker?
     private var answer: CheckedContinuation<PickedContact?, Never>?
 

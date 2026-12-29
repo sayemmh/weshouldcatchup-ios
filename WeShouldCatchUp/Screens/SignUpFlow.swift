@@ -25,20 +25,18 @@ private struct IntroView: View {
     var next: () -> Void
 
     var body: some View {
-        Page(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 16) {
+        Page {
+            PictureAndWords(tallest: 440) {
                 GeometryReader { space in
-                    let width = space.size.width
-                    Cup(handle: 140).frame(width: width * 0.78, height: width * 0.78).position(x: width * 0.26, y: width * 0.4)
-                    Cup(isFull: false, handle: -35).frame(width: width * 0.68, height: width * 0.68).position(x: width * 0.8, y: width * 0.88)
+                    let width = space.size.width, height = space.size.height, unit = min(width, height * 0.82)
+                    Cup(handle: 140).frame(width: unit * 0.78, height: unit * 0.78).position(x: width * 0.26, y: height * 0.328)
+                    Cup(isFull: false, handle: -35).frame(width: unit * 0.68, height: unit * 0.68).position(x: width * 0.8, y: height * 0.72)
                 }
-                .aspectRatio(0.82, contentMode: .fit)
-                Spacer(minLength: 0)
+            } words: {
                 Text("We should catch up. How about now?").type(.hero).accessibilityAddTraits(.isHeader)
                 Text("Say how long you're around. A few friends hear about it, and the first to tap is talking to you.")
                     .type(.body).foregroundStyle(Palette.muted)
             }
-            .padding(.bottom, 8)
         } actions: {
             Button("Get started", action: next).buttonStyle(MainButton())
         }
@@ -122,20 +120,11 @@ private struct HowItWorksView: View {
 private struct PhoneView: View {
     @Environment(SignIn.self) private var signIn
     @State private var region = Locale.current.region?.identifier ?? "US"
-    @State private var digits = ""
+    @State private var number = ""
     @FocusState private var isTyping: Bool
+    @Environment(\.dynamicTypeSize) private var textSize
 
-    private var e164: String? { PhoneNumbers.normalize(digits, region: region) }
-    private var shown: Binding<String> {
-        Binding(
-            get: { PhoneNumbers.display(digits, region: region) },
-            set: { text in
-                let typed = text.filter { $0.isNumber || $0 == "+" }
-                // Deleting a bracket or dash should delete the digit before it.
-                if text.count < PhoneNumbers.display(digits, region: region).count, typed == digits { digits = String(digits.dropLast()) }
-                else { digits = String(typed.prefix(16)) }
-            })
-    }
+    private var e164: String? { PhoneNumbers.normalize(number, region: region) }
 
     var body: some View {
         Page {
@@ -145,8 +134,8 @@ private struct PhoneView: View {
                     .type(.body).foregroundStyle(Palette.muted)
                 Text("Phone number").type(.small).foregroundStyle(Palette.muted).padding(.top, 28)
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    countryMenu
-                    TextField("", text: shown, prompt: Text("Your number").foregroundStyle(Palette.muted))
+                    if !number.hasPrefix("+") { countryMenu }
+                    TextField("", text: $number, prompt: Text("Your number").foregroundStyle(Palette.muted))
                         .keyboardType(.phonePad)
                         .textContentType(.telephoneNumber)
                         .focused($isTyping)
@@ -156,17 +145,32 @@ private struct PhoneView: View {
                 .font(.custom("InterTight-Regular", size: 28, relativeTo: .title))
                 Rectangle().fill(Palette.ink).frame(height: 2)
                 Problem()
+                if textSize.isAccessibilitySize { terms.padding(.top, 12) }
             }
             .padding(.top, 48)
         } actions: {
-            Text("By continuing you agree to the [Terms](https://weshouldcatchup.app/terms) and [Privacy Policy](https://weshouldcatchup.app/privacy). Be kind: abuse gets people removed.")
-                .type(.small).foregroundStyle(Palette.muted).tint(Palette.ink).multilineTextAlignment(.center)
+            // Large text would leave no room for the number above the keyboard.
+            if !textSize.isAccessibilitySize { terms.multilineTextAlignment(.center) }
             Button("Text me a code") { if let e164 { Task { await signIn.sendCode(to: e164) } } }
                 .buttonStyle(MainButton(isWorking: signIn.isWorking))
                 .disabled(e164 == nil || signIn.isWorking)
         }
         .onAppear { isTyping = true }
-        .onChange(of: digits) { signIn.problem = nil }
+        .onChange(of: number) {
+            signIn.problem = nil
+            tidy()
+        }
+        .onChange(of: region) { tidy() }
+    }
+
+    private var terms: some View {
+        Text("By continuing you agree to the [Terms](https://weshouldcatchup.app/terms) and [Privacy Policy](https://weshouldcatchup.app/privacy). Be kind: abuse gets people removed.")
+            .type(.small).foregroundStyle(Palette.muted).tint(Palette.ink)
+    }
+
+    private func tidy() {
+        let tidied = PhoneNumbers.display(number, region: region)
+        if tidied != number { number = tidied }
     }
 
     private var countryMenu: some View {
@@ -354,15 +358,14 @@ struct SetupFlow: View {
     }
 
     private var askForNotifications: some View {
-        Page(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 12) {
-                Cup().frame(maxWidth: 300, maxHeight: 300).aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
-                Spacer(minLength: 24)
+        Page {
+            PictureAndWords(tallest: 300) {
+                Cup()
+            } words: {
                 Text("Hear when a friend's around").type(.title).accessibilityAddTraits(.isHeader)
                 Text("Four a day at most, and none while a Focus is on. You can change that, or set hours when you never want any.")
                     .type(.body).foregroundStyle(Palette.muted)
             }
-            .padding(.vertical, 16)
         } actions: {
             Button("Allow notifications") {
                 Task {

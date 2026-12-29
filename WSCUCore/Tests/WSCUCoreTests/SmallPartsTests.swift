@@ -98,6 +98,32 @@ import Testing
         #expect(PhoneNumbers.display("7700900123", region: "GB") == "7700900123")
     }
 
+    /// The field can report the same text twice, so tidying it again must never lose a digit.
+    @Test(arguments: ["US", "GB"], ["4", "404", "4045", "404555", "4045550", "4045550142", "+447700900123"])
+    func tidyingANumberTwiceChangesNothing(region: String, typed: String) {
+        let once = PhoneNumbers.display(typed, region: region)
+        #expect(PhoneNumbers.display(once, region: region) == once)
+        #expect(once.filter(\.isNumber) == typed.filter(\.isNumber))
+    }
+
+    @Test(arguments: ["4045550142", "(404) 555-0142", "+1 (404) 555-0142", "14045550142", "404.555.0142"])
+    func readsAFilledInNumber(raw: String) {
+        let shown = PhoneNumbers.display(raw, region: "US")
+        #expect(shown == "(404) 555-0142")
+        #expect(PhoneNumbers.normalize(shown, region: "US") == "+14045550142")
+    }
+
+    @Test func deletingTheLastDigitDeletesOneDigit() {
+        #expect(PhoneNumbers.display("(404) ", region: "US") == "404")
+        #expect(PhoneNumbers.display("(404) 555-", region: "US") == "(404) 555")
+    }
+
+    @Test func aNumberFromAnotherCountryKeepsItsCode() {
+        let shown = PhoneNumbers.display("+44 7700 900123", region: "US")
+        #expect(shown == "+447700900123")
+        #expect(PhoneNumbers.normalize(shown, region: "US") == "+447700900123")
+    }
+
     @Test func contactsKeepMyNameForThem() {
         let names = ContactMatching.index(
             [PhoneContact(name: "Mum", numbers: ["404 555 0142"]), PhoneContact(name: "Nobody", numbers: ["12"])],

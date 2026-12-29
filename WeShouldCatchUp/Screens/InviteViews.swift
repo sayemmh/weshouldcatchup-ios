@@ -161,10 +161,10 @@ struct AcceptInviteView: View {
     @State private var isAnswering = false
 
     var body: some View {
-        Page(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 12) {
-                TwoCups(isMineFull: false).frame(maxWidth: 260).frame(maxWidth: .infinity)
-                    .padding(.vertical, 20)
+        Page {
+            PictureAndWords(tallest: 240) {
+                TwoCups(isMineFull: false)
+            } words: {
                 Text("\(invite.info.inviterName) wants to catch up").type(.title).accessibilityAddTraits(.isHeader)
                 Text(invite.info.kind == .personal
                     ? "Say yes and you'll hear when either of you is around."

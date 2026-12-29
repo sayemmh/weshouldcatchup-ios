@@ -49,10 +49,18 @@ public enum PhoneNumbers {
 
     public static var regions: [String] { callingCodes.keys.sorted() }
 
-    /// Groups digits as they're typed. Only for looks; the plain digits are what's sent.
-    public static func display(_ digits: String, region: String) -> String {
-        guard callingCode(for: region) == "1" else { return digits }
-        let numbers = Array(digits.filter(\.isNumber).prefix(10))
+    /// Tidies what's in the phone field, as it's typed, pasted or filled in. Safe to run on its own
+    /// result. Only for looks: `normalize` reads either form.
+    public static func display(_ typed: String, region: String) -> String {
+        let kept = typed.filter(\.isNumber)
+        // A number that brings its own country is left alone, unless it's the country already shown.
+        var isInternational = typed.contains("+")
+        guard callingCode(for: region) == "1" else { return (isInternational ? "+" : "") + kept.prefix(15) }
+        var numbers = Array(kept)
+        if isInternational, numbers.count == 11, numbers[0] == "1" { isInternational = false }
+        if isInternational { return "+" + kept.prefix(15) }
+        if numbers.count == 11, numbers[0] == "1" { numbers.removeFirst() }
+        numbers = Array(numbers.prefix(10))
         switch numbers.count {
         case 0: return ""
         case 1...3: return String(numbers)

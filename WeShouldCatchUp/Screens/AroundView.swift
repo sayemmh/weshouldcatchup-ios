@@ -42,12 +42,13 @@ struct AroundView: View {
             if !isAsking {
                 VStack(spacing: 2) {
                     Text("\(minutes)")
-                        .font(.custom("InterTight-Medium", size: 54)).tracking(-2)
+                        .font(.custom("InterTight-Medium", fixedSize: 54)).tracking(-2)
                         .contentTransition(.numericText(value: Double(minutes)))
                     Text(minutes == 1 ? "minute left" : "minutes left")
                         .font(.custom("InterTight-Regular", size: 16)).foregroundStyle(Palette.onCoffee)
                 }
                 .foregroundStyle(.white)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // The cup doesn't grow, so words in it can't much.
             }
         }
         .frame(width: 296, height: 296)

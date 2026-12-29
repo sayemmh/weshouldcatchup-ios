@@ -87,10 +87,12 @@ private struct Pressed: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content
-            .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
-            .opacity(isPressed ? 0.85 : 1)
-            .animation(.snappy(duration: 0.18), value: isPressed)
+        // Only the press moves. Otherwise a button that shifts when tapped slides over what it added.
+        content.animation(.snappy(duration: 0.18)) { button in
+            button
+                .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
+                .opacity(isPressed ? 0.85 : 1)
+        }
     }
 }
 
@@ -112,6 +114,7 @@ struct Page<Content: View, Actions: View>: View {
                 content
                     .padding(.horizontal, Layout.side)
                     .frame(maxWidth: .infinity, minHeight: screen.size.height, alignment: alignment)
+                    .environment(\.pageHeight, screen.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
@@ -125,6 +128,59 @@ struct Page<Content: View, Actions: View>: View {
         }
         .foregroundStyle(Palette.ink)
         .background(Palette.page.ignoresSafeArea())
+    }
+}
+
+private struct PageHeight: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+
+extension EnvironmentValues {
+    /// The room a page has above its buttons.
+    fileprivate(set) var pageHeight: CGFloat {
+        get { self[PageHeight.self] }
+        set { self[PageHeight.self] = newValue }
+    }
+}
+
+/// A picture with words under it, filling a page. The words get the room they need at any text size,
+/// and the picture gets what's left.
+struct PictureAndWords<Picture: View, Words: View>: View {
+    var tallest: CGFloat
+    @ViewBuilder var picture: Picture
+    @ViewBuilder var words: Words
+    @Environment(\.pageHeight) private var pageHeight
+
+    var body: some View {
+        Arrangement(pageHeight: pageHeight, tallest: tallest) {
+            ZStack { picture }.accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 12) { words }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private struct Arrangement: SwiftUI.Layout {
+        var pageHeight: CGFloat
+        var tallest: CGFloat
+        private let shortest: CGFloat = 120, top: CGFloat = 8, gap: CGFloat = 20, bottom: CGFloat = 16
+
+        private func heights(width: CGFloat, _ parts: Subviews) -> (picture: CGFloat, words: CGFloat) {
+            let words = parts[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+            return (min(tallest, max(shortest, pageHeight - words - top - gap - bottom)), words)
+        }
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let width = proposal.replacingUnspecifiedDimensions().width
+            let (picture, words) = heights(width: width, subviews)
+            return CGSize(width: width, height: max(pageHeight, top + picture + gap + words + bottom))
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            let (picture, words) = heights(width: bounds.width, subviews)
+            subviews[0].place(
+                at: CGPoint(x: bounds.midX, y: bounds.minY + top), anchor: .top,
+                proposal: ProposedViewSize(width: bounds.width, height: picture))
+            subviews[1].place(
+                at: CGPoint(x: bounds.minX, y: bounds.maxY - bottom - words), anchor: .topLeading,
+                proposal: ProposedViewSize(width: bounds.width, height: words))
+        }
     }
 }
 

@@ -16,14 +16,13 @@ struct OfferView: View {
     }
 
     var body: some View {
-        Page(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 12) {
-                Cup().frame(maxWidth: 318, maxHeight: 318).aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
-                Spacer(minLength: 24)
+        Page {
+            PictureAndWords(tallest: 318) {
+                Cup()
+            } words: {
                 Text("\(offer.from.name)'s around").type(.offer).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
                 Text(detail).type(.body).foregroundStyle(Palette.muted)
             }
-            .padding(.vertical, 16)
         } actions: {
             Button("Talk to \(offer.from.name)") { Task { await store.accept(offer) } }.buttonStyle(MainButton())
             Button("Not now") { Task { await store.decline(offer) } }.buttonStyle(PlainButton())
