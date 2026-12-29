@@ -85,8 +85,8 @@ if [[ " $SETTINGS " == *" OWNER_EMAIL "* ]]; then
   echo "Already set on the server."
 else
   if ! g secrets describe wscu-owner-email >/dev/null 2>&1; then
-    read -rp "Email address for reports: " EMAIL
-    [[ "$EMAIL" == *@*.* ]] || { echo "That isn't an email address."; exit 1; }
+    # Ask again rather than stop: an extra Enter pressed earlier arrives here as an empty answer.
+    until [[ "${EMAIL:-}" == *@*.* ]]; do read -rp "Email address for reports: " EMAIL; done
     printf '%s' "$EMAIL" | g secrets create wscu-owner-email --data-file=- --replication-policy automatic
   fi
   g secrets add-iam-policy-binding wscu-owner-email --member "serviceAccount:$RUNTIME" \
@@ -187,8 +187,10 @@ else
     echo "Skipped. Run this script again when you have the key."
   else
     grep -q 'BEGIN PRIVATE KEY' "$KEY_FILE" || { echo "$KEY_FILE isn't a key from App Store Connect."; exit 1; }
-    read -rp "Issuer ID, shown above the list of keys on that page: " ISSUER
-    [[ "$ISSUER" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "That isn't an Issuer ID. Run this script again to retry."; exit 1; }
+    until [[ "${ISSUER:-}" =~ ^[0-9a-fA-F-]{36}$ ]]; do
+      read -rp "Issuer ID, shown above the list of keys on that page: " ISSUER
+      ISSUER=${ISSUER//[[:space:]]/}
+    done
     KEY_ID=$(basename "$KEY_FILE" .p8)
     gh secret set APP_STORE_KEY_ID --body "${KEY_ID#AuthKey_}"
     gh secret set APP_STORE_ISSUER_ID --body "$ISSUER"
