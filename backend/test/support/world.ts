@@ -114,6 +114,26 @@ export interface World {
   jobs(): Promise<Job[]>;
 }
 
+/**
+ * When two transactions collide, one sometimes finds that the server has closed it. Firestore says
+ * the "transaction has expired", which its library retries. The emulator says "invalid or closed",
+ * which the library doesn't recognise, so do here what it would do for the real thing.
+ */
+function retryClosedTransactions(db: Firestore): void {
+  const run = db.runTransaction.bind(db);
+  db.runTransaction = async (work, options) => {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await run(work, options);
+      } catch (error) {
+        const { code, message } = error as { code?: number; message?: string };
+        const closed = code === 3 && message?.includes("Transaction is invalid or closed");
+        if (!closed || attempt === 10) throw error;
+      }
+    }
+  };
+}
+
 export async function createWorld(options: Partial<ServerOptions> = {}): Promise<World> {
   const host = inject("firestoreHost");
   if (!host.startsWith("127.0.0.1:")) throw new Error("Tests only run against a local emulator");
@@ -122,6 +142,7 @@ export async function createWorld(options: Partial<ServerOptions> = {}): Promise
   const projectId = `demo-${randomUUID()}`;
   const firebase = initializeApp({ projectId }, projectId);
   const db = getFirestore(firebase);
+  retryClosedTransactions(db);
   const clock = new FakeClock();
   const notifier = new RecordingNotifier(clock);
   const auth = new FakeAuth();
