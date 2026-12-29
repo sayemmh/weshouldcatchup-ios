@@ -25,6 +25,14 @@ xcodebuild build-for-testing "${COMMON[@]}" > "$OUT/build.log" 2>&1 || explain "
 echo "Build passed."
 [[ "${1:-}" == "--build" ]] && exit 0
 
+# A simulator that has just started can take over a minute to open its first app, and the tests would
+# count that as a failure. So open it once first.
+xcrun simctl bootstatus "$DEVICE" -b >/dev/null
+xcrun simctl install "$DEVICE" build/derived/Build/Products/Debug-iphonesimulator/WeShouldCatchUp.app
+xcrun simctl launch "$DEVICE" com.sayem.WeShouldCatchUp -demo >/dev/null || true
+sleep 5
+xcrun simctl terminate "$DEVICE" com.sayem.WeShouldCatchUp >/dev/null 2>&1 || true
+
 STATUS=0
 xcodebuild test-without-building "${COMMON[@]}" -resultBundlePath "$OUT/result.xcresult" > "$OUT/test.log" 2>&1 || STATUS=$?
 
