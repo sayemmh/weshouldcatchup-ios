@@ -49,8 +49,8 @@ public enum PhoneNumbers {
 
     public static var regions: [String] { callingCodes.keys.sorted() }
 
-    /// Tidies what's in the phone field, as it's typed, pasted or filled in. Safe to run on its own
-    /// result. Only for looks: `normalize` reads either form.
+    /// Tidies what was typed, pasted or filled in to the phone field. Safe to run on its own result.
+    /// Only for looks: `normalize` reads either form.
     public static func display(_ typed: String, region: String) -> String {
         let kept = typed.filter(\.isNumber)
         // A number that brings its own country is left alone, unless it's the country already shown.

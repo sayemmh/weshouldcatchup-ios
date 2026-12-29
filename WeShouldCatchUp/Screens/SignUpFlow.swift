@@ -156,21 +156,18 @@ private struct PhoneView: View {
                 .disabled(e164 == nil || signIn.isWorking)
         }
         .onAppear { isTyping = true }
-        .onChange(of: number) {
-            signIn.problem = nil
-            tidy()
+        .onChange(of: number) { signIn.problem = nil }
+        // Only once it's all there: changing the text while it's being typed loses digits.
+        .task(id: [number, region]) {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, e164 != nil else { return }
+            number = PhoneNumbers.display(number, region: region)
         }
-        .onChange(of: region) { tidy() }
     }
 
     private var terms: some View {
         Text("By continuing you agree to the [Terms](https://weshouldcatchup.app/terms) and [Privacy Policy](https://weshouldcatchup.app/privacy). Be kind: abuse gets people removed.")
             .type(.small).foregroundStyle(Palette.muted).tint(Palette.ink)
-    }
-
-    private func tidy() {
-        let tidied = PhoneNumbers.display(number, region: region)
-        if tidied != number { number = tidied }
     }
 
     private var countryMenu: some View {

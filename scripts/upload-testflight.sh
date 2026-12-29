@@ -39,6 +39,10 @@ run() { # Shows only what matters, and keeps the rest in build/<name>.log.
   local name=$1; shift
   "$@" > "build/$name.log" 2>&1 && return
   echo "Failed at: $name"
+  if grep -q "PLA Update available" "build/$name.log"; then
+    echo "Apple has a new agreement waiting. The account holder has to accept it at https://developer.apple.com/account"
+    exit 1
+  fi
   grep -E "error:|error |Error" "build/$name.log" | sort -u | head -40 || true
   tail -20 "build/$name.log"
   exit 1

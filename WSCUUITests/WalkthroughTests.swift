@@ -60,8 +60,8 @@ import XCTest
         XCTAssertFalse(app.buttons["Text me a code"].isEnabled)
         phone.tap()
         phone.typeText("4045550142")
+        wait(for: [expectation(for: NSPredicate(format: "value == %@", "(404) 555-0142"), evaluatedWith: phone)], timeout: 5)
         picture("03 Phone")
-        XCTAssertEqual(phone.value as? String, "(404) 555-0142")
         XCTAssertTrue(app.buttons["Text me a code"].isEnabled)
         tap("Text me a code")
         let code = app.textFields["code"]
