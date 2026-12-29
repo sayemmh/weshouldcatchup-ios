@@ -18,6 +18,8 @@ struct InviteView: View {
 
 /// The three ways to add someone. One person at a time, always: that's what makes it mean something.
 struct InviteChoices: View {
+    /// Nobody has your link yet, so there's nothing to replace.
+    var isFirstTime = false
     @Environment(AppStore.self) private var store
     private let contacts = Services.shared.contacts
 
@@ -56,7 +58,7 @@ struct InviteChoices: View {
                     Button("Share") {}.buttonStyle(RowButton()).disabled(true)
                 }
             }
-            if myLink != nil {
+            if myLink != nil, !isFirstTime {
                 Button("Replace your link") { isResetting = true }.buttonStyle(PlainButton()).underline()
             }
         }

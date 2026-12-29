@@ -216,6 +216,7 @@ struct TitleAndDetail: View {
             }
             if let detail { Text(detail).type(.small).foregroundStyle(Palette.muted) }
         }
+        .fixedSize(horizontal: false, vertical: true) // Wraps rather than ending in dots.
         .accessibilityElement(children: .combine)
     }
 }

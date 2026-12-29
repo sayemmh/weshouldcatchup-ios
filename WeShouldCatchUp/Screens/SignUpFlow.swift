@@ -201,7 +201,7 @@ private struct CodeView: View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Type the code").type(.title).accessibilityAddTraits(.isHeader)
-                Text("We texted it to \(signIn.sentTo ?? "your phone").").type(.body).foregroundStyle(Palette.muted)
+                Text("We texted it to \(signIn.sentTo.map { PhoneNumbers.display($0, region: "US") } ?? "your phone").").type(.body).foregroundStyle(Palette.muted)
                 TextField("", text: $code, prompt: Text("6 digits").foregroundStyle(Palette.muted))
                     .keyboardType(.numberPad)
                     .textContentType(.oneTimeCode)
@@ -340,7 +340,7 @@ struct SetupFlow: View {
                         .buttonStyle(RowButton(isMain: true))
                     }
                 }
-                InviteChoices()
+                InviteChoices(isFirstTime: true)
             }
             .padding(.top, 40)
         } actions: {

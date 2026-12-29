@@ -64,6 +64,7 @@ import XCTest
         picture("03 Phone")
         XCTAssertTrue(app.buttons["Text me a code"].isEnabled)
         tap("Text me a code")
+        see("We texted it to (404) 555-0142")
         let code = app.textFields["code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
         code.tap()
